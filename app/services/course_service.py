@@ -83,4 +83,4 @@ class CourseService:
 
         db.session.delete(course)
         db.session.commit()
-        return {"message": "Curso deletado"}, 200
+        return None, 204

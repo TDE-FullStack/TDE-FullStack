@@ -110,7 +110,7 @@ def test_delete_user_only_admin(client, admin_user, regular_user):
     
     # Teste deleção com token de admin (deve passar)
     response = client.delete(f'/api/users/{regular_user.id}', headers={'Authorization': f'Bearer {admin_token}'})
-    assert response.status_code == 200
+    assert response.status_code == 204
 
 
 def test_reset_password_only_admin(client, admin_user, regular_user):

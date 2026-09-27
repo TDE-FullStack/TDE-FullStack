@@ -115,7 +115,7 @@ def test_delete_course_only_admin(client, admin_token, user_token):
     assert response.status_code == 403
 
     response = client.delete(f'/api/courses/{course_id}', headers=auth(admin_token))
-    assert response.status_code == 200
+    assert response.status_code == 204
 
     response = client.get(f'/api/courses/{course_id}', headers=auth(admin_token))
     assert response.status_code == 404

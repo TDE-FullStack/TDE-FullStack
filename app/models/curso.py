@@ -6,4 +6,4 @@ class Curso(db.Model):
     nome = db.Column(db.String(255), nullable=False)
     descricao = db.Column(db.Text)
     formato_aula = db.Column(db.String(50), nullable=False) # Enum validation manual
-    disciplinas = db.relationship('Disciplina', backref='curso', lazy=True, cascade='all, delete-orphan')
+    disciplinas = db.relationship('Disciplina', backref='curso', lazy=True)

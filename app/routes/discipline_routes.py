@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required
-from app.utils import admin_required
+from app.utils import admin_required, get_pagination_params
 from app.services.discipline_service import DisciplineService
 
 discipline_bp = Blueprint('discipline', __name__)
@@ -9,8 +9,7 @@ discipline_bp = Blueprint('discipline', __name__)
 @discipline_bp.route('/disciplines', methods=['GET'])
 @jwt_required()
 def get_disciplines():
-    page = request.args.get('page', 1, type=int)
-    size = request.args.get('size', 10, type=int)
+    page, size = get_pagination_params()
     result, status = DisciplineService.get_all(page, size)
     return jsonify(result), status
 
@@ -33,6 +32,8 @@ def get_disciplines_by_course(course_id):
 @admin_required
 def create_discipline():
     data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
     result, status = DisciplineService.create(data)
     return jsonify(result), status
 
@@ -41,6 +42,8 @@ def create_discipline():
 @admin_required
 def update_discipline(discipline_id):
     data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
     result, status = DisciplineService.update(discipline_id, data)
     return jsonify(result), status
 
@@ -49,4 +52,6 @@ def update_discipline(discipline_id):
 @admin_required
 def delete_discipline(discipline_id):
     result, status = DisciplineService.delete(discipline_id)
+    if status == 204:
+        return '', 204
     return jsonify(result), status

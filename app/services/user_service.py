@@ -1,31 +1,38 @@
 from app import db
 from app.models.usuario import Usuario
 from sqlalchemy.exc import IntegrityError
-from flask_jwt_extended import get_jwt_identity
 
 
 class UserService:
     @staticmethod
     def create_user(data, current_user_id=None):
-        if Usuario.query.filter_by(email=data['email']).first():
+        if not isinstance(data, dict) or not data:
+            return {"error": "Dados inválidos"}, 400
+
+        required_fields = ('nome', 'email', 'senha', 'tipo')
+        missing = [field for field in required_fields if not data.get(field)]
+        if missing:
+            return {"error": f"Campos obrigatórios ausentes: {', '.join(missing)}"}, 400
+
+        senha = data.get('senha')
+        if not isinstance(senha, str) or not senha.strip():
+            return {"error": "Senha é obrigatória"}, 400
+
+        existing = db.session.execute(
+            db.select(Usuario).filter_by(email=data['email'])
+        ).scalar_one_or_none()
+        if existing:
             return {"error": "Email já cadastrado"}, 400
-            
-        # Verificar se o usuário atual é admin
-        if current_user_id is not None:
-            try:
-                current_user_id = int(current_user_id)
-            except (TypeError, ValueError):
-                return {"error": "Acesso negado"}, 403
-            current_user = db.session.get(Usuario, current_user_id)
-            if not current_user or current_user.tipo != 'admin':
-                return {"error": "Acesso negado"}, 403
-        
+
+        # A verificação de permissão de admin é responsabilidade do decorador
+        # @admin_required aplicado na rota. Não duplicar aqui.
+
         novo_usuario = Usuario(
             email=data['email'],
             nome=data['nome'],
             tipo=data['tipo']
         )
-        novo_usuario.set_password(data['senha'])
+        novo_usuario.set_password(senha)
         db.session.add(novo_usuario)
         db.session.commit()
         return {"message": "Usuário criado com sucesso"}, 201
@@ -59,7 +66,7 @@ class UserService:
         user.disciplinas = []
         db.session.delete(user)
         db.session.commit()
-        return {"message": "Usuário deletado com sucesso"}, 200
+        return None, 204
 
     @staticmethod
     def reset_password(user_id, data):

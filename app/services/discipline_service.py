@@ -113,4 +113,4 @@ class DisciplineService:
 
         db.session.delete(discipline)
         db.session.commit()
-        return {"message": "Disciplina deletada"}, 200
+        return None, 204
