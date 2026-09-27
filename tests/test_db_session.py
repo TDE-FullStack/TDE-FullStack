@@ -12,7 +12,7 @@ def test_db_session(app):
         admin.set_password('admin123')
         db.session.add(admin)
         
-        user = Usuario(nome='user', email='user@example.com', tipo='user')
+        user = Usuario(nome='user', email='user@example.com', tipo='autor')
         user.set_password('user123')
         db.session.add(user)
         db.session.commit()
@@ -24,4 +24,4 @@ def test_db_session(app):
         assert created_admin is not None
         assert created_user is not None
         assert created_admin.tipo == 'admin'
-        assert created_user.tipo == 'user'
+        assert created_user.tipo == 'autor'

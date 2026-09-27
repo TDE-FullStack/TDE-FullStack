@@ -63,3 +63,16 @@ def reset_password(user_id):
         return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
     result, status = UserService.reset_password(user_id, data)
     return jsonify(result), status
+
+
+@user_bp.route('/users/<int:user_id>/change-password', methods=['PUT'])
+@jwt_required()
+def change_password(user_id):
+    if str(get_jwt_identity()) != str(user_id):
+        return jsonify({"error": "Acesso negado"}), 403
+
+    data = request.get_json(silent=True)
+    if data is None:
+        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
+    result, status = UserService.change_password(user_id, data)
+    return jsonify(result), status

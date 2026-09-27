@@ -101,6 +101,30 @@ class UserService:
         return {"message": "Senha redefinida com sucesso"}, 200
 
     @staticmethod
+    def change_password(user_id, data):
+        if not isinstance(data, dict) or not data:
+            return {"error": "Dados inválidos"}, 400
+
+        senha_atual = data.get('senha_atual')
+        nova_senha = data.get('nova_senha')
+
+        if not isinstance(senha_atual, str) or not senha_atual.strip():
+            return {"error": "Senha atual é obrigatória"}, 400
+        if not isinstance(nova_senha, str) or not nova_senha.strip():
+            return {"error": "Nova senha deve ser um texto não vazio"}, 400
+
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+
+        if not user.check_password(senha_atual):
+            return {"error": "Senha atual incorreta"}, 400
+
+        user.set_password(nova_senha)
+        db.session.commit()
+        return {"message": "Senha alterada com sucesso"}, 200
+
+    @staticmethod
     def get_all_users(page, size):
         paginated = Usuario.query.paginate(page=page, per_page=size, error_out=False)
         return {

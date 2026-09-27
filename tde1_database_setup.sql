@@ -38,7 +38,7 @@ CREATE TABLE disciplinas (
     descricao      TEXT,
     carga_horaria  INTEGER NOT NULL,
     turno          VARCHAR(50) NOT NULL CHECK (turno IN ('Vespertino', 'Noturno')),
-    curso_id       INTEGER NOT NULL REFERENCES cursos(id) ON DELETE CASCADE
+    curso_id       INTEGER NOT NULL REFERENCES cursos(id)
 );
 
 -- Tabela associativa Usuário <-> Curso (N:N)

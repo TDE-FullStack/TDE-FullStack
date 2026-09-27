@@ -29,7 +29,7 @@ def admin_token(app, client):
 @pytest.fixture
 def user_token(app, client):
     with app.app_context():
-        create_user('user', 'user@example.com', 'user123', 'user')
+        create_user('user', 'user@example.com', 'user123', 'autor')
     return get_token(client, 'user@example.com', 'user123')
 
 

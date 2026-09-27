@@ -18,7 +18,9 @@ __pycache__/
 # Arquivos de configuração do editor
 .clinerules
 auditoria_opencode.md
+feedback_qa.md
 Relatorio.md
+Arquitetura.md
 
 # Configurações de SO e Editores
 .vscode/

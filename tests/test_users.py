@@ -43,7 +43,7 @@ def regular_user(app):
     with app.app_context():
         user = Usuario.query.filter_by(email='user@example.com').first()
         if not user:
-            user = Usuario(nome='user', email='user@example.com', tipo='user')
+            user = Usuario(nome='user', email='user@example.com', tipo='autor')
             user.set_password('user123')
             db.session.add(user)
             db.session.commit()
@@ -99,6 +99,55 @@ def test_update_user_not_self(client, regular_user):
     assert response.status_code == 404 or response.status_code == 403
 
 
+def test_change_password_self(client, regular_user):
+    """Teste: usuário altera a própria senha informando a senha atual correta."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id}/change-password',
+        json={'senha_atual': 'user123', 'nova_senha': 'novaSenha123'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 200
+
+    # Login com a nova senha deve funcionar
+    response = client.post('/api/login', json={'email': 'user@example.com', 'senha': 'novaSenha123'})
+    assert response.status_code == 200
+
+
+def test_change_password_wrong_current(client, regular_user):
+    """Teste: senha atual incorreta retorna 400."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id}/change-password',
+        json={'senha_atual': 'errada', 'nova_senha': 'novaSenha123'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+
+def test_change_password_missing_fields(client, regular_user):
+    """Teste: campos ausentes retornam 400."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id}/change-password',
+        json={'senha_atual': 'user123'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 400
+
+
+def test_change_password_not_self(client, regular_user):
+    """Teste: usuário comum NÃO pode alterar senha de outro usuário."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id + 1}/change-password',
+        json={'senha_atual': 'user123', 'nova_senha': 'novaSenha123'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 403
+
+
 def test_delete_user_only_admin(client, admin_user, regular_user):
     """Teste: Somente admin pode deletar usuários."""
     admin_token = get_admin_token(client)
@@ -137,7 +186,7 @@ def test_list_users_pagination(client, admin_user):
             user = Usuario(
                 nome=f'User {i}',
                 email=f'user{i}@example.com',
-                tipo='user'
+                tipo='autor'
             )
             user.set_password('pass123')
             db.session.add(user)

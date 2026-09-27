@@ -3,7 +3,7 @@ from app.models.usuario import Usuario
 from app import db
 
 def test_login_success(client):
-    user = Usuario(email='test@example.com', nome='testuser', tipo='user')
+    user = Usuario(email='test@example.com', nome='testuser', tipo='autor')
     user.set_password('password')
     db.session.add(user)
     db.session.commit()
