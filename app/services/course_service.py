@@ -39,12 +39,15 @@ class CourseService:
 
         nome = data.get('nome')
         formato = data.get('formato_aula')
-        if not isinstance(nome, str) or not nome.strip():
-            return {"error": "Nome é obrigatório"}, 400
+        descricao = data.get('descricao')
+        if not isinstance(nome, str) or not nome.strip() or len(nome) > 255:
+            return {"error": "Nome é obrigatório (até 255 caracteres)"}, 400
+        if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
+            return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
         if formato not in VALID_FORMATOS:
             return {"error": "formato_aula deve ser um de: presencial, EAD, semi-presencial"}, 400
 
-        novo = Curso(nome=nome.strip(), descricao=data.get('descricao'), formato_aula=formato)
+        novo = Curso(nome=nome.strip(), descricao=descricao, formato_aula=formato)
         db.session.add(novo)
         db.session.commit()
         return {"message": "Curso criado", "id": novo.id}, 201
@@ -62,7 +65,10 @@ class CourseService:
                 return {"error": "Nome inválido"}, 400
             course.nome = data['nome'].strip()
         if 'descricao' in data:
-            course.descricao = data['descricao']
+            descricao = data['descricao']
+            if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
+                return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
+            course.descricao = descricao
         if 'formato_aula' in data:
             if data['formato_aula'] not in VALID_FORMATOS:
                 return {"error": "formato_aula inválido"}, 400

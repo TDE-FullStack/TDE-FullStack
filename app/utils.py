@@ -8,11 +8,6 @@ MAX_PAGE_SIZE = 100
 
 
 def get_pagination_params(default_size=10, max_size=MAX_PAGE_SIZE):
-    """Cast seguro dos parâmetros de paginação.
-
-    Se 'page' ou 'size' não forem inteiros válidos, usa page=1 e size=10.
-    Impõe um limite máximo para 'size' (default 100) para evitar DoS.
-    """
     try:
         page = int(request.args.get('page', 1))
     except (TypeError, ValueError):
@@ -32,7 +27,7 @@ def get_pagination_params(default_size=10, max_size=MAX_PAGE_SIZE):
 
 
 def no_content():
-    """Resposta padronizada para DELETE bem-sucedido (204, sem corpo)."""
+    """Resposta padronizada para DELETE"""
     return '', 204
 
 

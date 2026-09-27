@@ -94,7 +94,7 @@ class UserService:
     def reset_password(user_id, data):
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
-        nova_senha = data.get('nova_senha', data.get('new_password'))
+        nova_senha = data.get('nova_senha')
         if not isinstance(nova_senha, str) or not nova_senha.strip():
             return {"error": "Nova senha deve ser um texto não vazio"}, 400
 

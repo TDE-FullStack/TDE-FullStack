@@ -7,22 +7,30 @@ env/
 __pycache__/
 *.pyc
 .pytest_cache/
+.postman/
+postman/
 
 # Variáveis de Ambiente
 .env
 
 # Banco de dados local
 *.db
+*.sqlite
 *.sqlite3
-
-# Arquivos de configuração do editor
-.clinerules
-auditoria_opencode.md
-feedback_qa.md
-Relatorio.md
-Arquitetura.md
+instance/
 
 # Configurações de SO e Editores
 .vscode/
 .idea/
 .DS_Store
+.clinerules
+
+# Arquivos de Documentação
+Arquitetura.md
+Feedback_QA_Analise.md
+PLANO_DE_ACAO_TDE2.md
+Plano_Economia_de_Tokens.md
+Prompt_DEV_Pendencias.md
+
+Relatorio.md
+PLANO_DE_ACAO_TDE2.md
