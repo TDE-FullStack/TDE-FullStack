@@ -24,7 +24,8 @@ def get_discipline(discipline_id):
 @discipline_bp.route('/courses/<int:course_id>/disciplines', methods=['GET'])
 @jwt_required()
 def get_disciplines_by_course(course_id):
-    result, status = DisciplineService.get_by_course(course_id)
+    page, size = get_pagination_params()
+    result, status = DisciplineService.get_by_course(course_id, page, size)
     return jsonify(result), status
 
 

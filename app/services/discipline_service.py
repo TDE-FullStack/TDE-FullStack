@@ -36,11 +36,22 @@ class DisciplineService:
         return DisciplineService._serialize(discipline), 200
 
     @staticmethod
-    def get_by_course(course_id):
+    def get_by_course(course_id, page, size):
         course = db.session.get(Curso, course_id)
         if not course:
             return {"error": "Curso não encontrado"}, 404
-        return [DisciplineService._serialize(d) for d in course.disciplinas], 200
+        paginated = (
+            Disciplina.query
+            .filter_by(curso_id=course_id)
+            .paginate(page=page, per_page=size, error_out=False)
+        )
+        return {
+            "items": [DisciplineService._serialize(d) for d in paginated.items],
+            "total": paginated.total,
+            "page": paginated.page,
+            "size": paginated.per_page,
+            "pages": paginated.pages,
+        }, 200
 
     @staticmethod
     def create(data):
@@ -48,12 +59,15 @@ class DisciplineService:
             return {"error": "Dados inválidos"}, 400
 
         nome = data.get('nome')
+        descricao = data.get('descricao')
         carga = data.get('carga_horaria')
         turno = data.get('turno')
         curso_id = data.get('curso_id')
 
-        if not isinstance(nome, str) or not nome.strip():
-            return {"error": "Nome é obrigatório"}, 400
+        if not isinstance(nome, str) or not nome.strip() or len(nome) > 255:
+            return {"error": "Nome é obrigatório (até 255 caracteres)"}, 400
+        if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
+            return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
         if not isinstance(carga, int) or isinstance(carga, bool) or carga <= 0:
             return {"error": "carga_horaria deve ser um inteiro positivo"}, 400
         if turno not in VALID_TURNOS:
@@ -63,7 +77,7 @@ class DisciplineService:
 
         nova = Disciplina(
             nome=nome.strip(),
-            descricao=data.get('descricao'),
+            descricao=descricao,
             carga_horaria=carga,
             turno=turno,
             curso_id=curso_id,
@@ -85,6 +99,10 @@ class DisciplineService:
                 return {"error": "Nome inválido"}, 400
             discipline.nome = data['nome'].strip()
         if 'descricao' in data:
+            if data['descricao'] is not None and (
+                not isinstance(data['descricao'], str) or len(data['descricao']) > 255
+            ):
+                return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
             discipline.descricao = data['descricao']
         if 'carga_horaria' in data:
             carga = data['carga_horaria']

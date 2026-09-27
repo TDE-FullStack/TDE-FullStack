@@ -2,6 +2,9 @@ from app import db
 from app.models.usuario import Usuario
 from sqlalchemy.exc import IntegrityError
 
+VALID_TIPOS = {'admin', 'autor'}
+MAX_TEXT_LENGTH = 255
+
 
 class UserService:
     @staticmethod
@@ -14,12 +17,25 @@ class UserService:
         if missing:
             return {"error": f"Campos obrigatórios ausentes: {', '.join(missing)}"}, 400
 
-        senha = data.get('senha')
+        nome = data['nome']
+        email = data['email']
+        senha = data['senha']
+        tipo = data['tipo']
+
+        if tipo not in VALID_TIPOS:
+            return {"error": "tipo deve ser um de: admin, autor"}, 400
+
+        if not isinstance(nome, str) or not nome.strip() or len(nome) > MAX_TEXT_LENGTH:
+            return {"error": "nome deve ser um texto não vazio de até 255 caracteres"}, 400
+
+        if not isinstance(email, str) or '@' not in email or len(email) > MAX_TEXT_LENGTH:
+            return {"error": "email inválido"}, 400
+
         if not isinstance(senha, str) or not senha.strip():
             return {"error": "Senha é obrigatória"}, 400
 
         existing = db.session.execute(
-            db.select(Usuario).filter_by(email=data['email'])
+            db.select(Usuario).filter_by(email=email)
         ).scalar_one_or_none()
         if existing:
             return {"error": "Email já cadastrado"}, 400
@@ -28,9 +44,9 @@ class UserService:
         # @admin_required aplicado na rota. Não duplicar aqui.
 
         novo_usuario = Usuario(
-            email=data['email'],
-            nome=data['nome'],
-            tipo=data['tipo']
+            email=email,
+            nome=nome,
+            tipo=tipo
         )
         novo_usuario.set_password(senha)
         db.session.add(novo_usuario)
@@ -72,15 +88,15 @@ class UserService:
     def reset_password(user_id, data):
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
-        password = data.get('new_password')
-        if not isinstance(password, str) or not password.strip():
+        nova_senha = data.get('nova_senha', data.get('new_password'))
+        if not isinstance(nova_senha, str) or not nova_senha.strip():
             return {"error": "Nova senha deve ser um texto não vazio"}, 400
 
         user = db.session.get(Usuario, user_id)
         if not user:
             return {"error": "Usuário não encontrado"}, 404
 
-        user.set_password(password)
+        user.set_password(nova_senha)
         db.session.commit()
         return {"message": "Senha redefinida com sucesso"}, 200
 

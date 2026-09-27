@@ -113,8 +113,10 @@ def test_get_disciplines_by_course(client, admin_token, course_id):
     response = client.get(f'/api/courses/{course_id}/disciplines', headers=auth(admin_token))
     assert response.status_code == 200
     data = response.get_json()
-    assert isinstance(data, list)
-    assert len(data) == 2
+    assert isinstance(data, dict)
+    assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
+    assert data['total'] == 2
+    assert len(data['items']) == 2
 
     response = client.get('/api/courses/9999/disciplines', headers=auth(admin_token))
     assert response.status_code == 404

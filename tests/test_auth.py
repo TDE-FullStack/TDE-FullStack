@@ -15,3 +15,19 @@ def test_login_success(client):
 def test_protected_route_without_jwt(client):
     response = client.get('/api/users')
     assert response.status_code == 401
+
+
+def test_login_missing_body(client):
+    response = client.post('/api/login')
+    assert response.status_code == 400
+
+
+def test_login_missing_fields(client):
+    response = client.post('/api/login', json={'email': 'test@example.com'})
+    assert response.status_code == 400
+
+
+def test_login_wrong_credentials(client):
+    response = client.post('/api/login', json={'email': 'nobody@example.com', 'senha': 'wrong'})
+    assert response.status_code == 401
+    assert 'error' in response.get_json()

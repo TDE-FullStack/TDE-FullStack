@@ -57,7 +57,7 @@ def test_create_user_only_admin(client, admin_user, regular_user):
         'nome': 'new_user',
         'email': 'new@example.com',
         'senha': 'newpass123',
-        'tipo': 'user'
+        'tipo': 'autor'
     }
     
     # Teste com token inválido (deve falhar com 401)
@@ -119,11 +119,11 @@ def test_reset_password_only_admin(client, admin_user, regular_user):
     user_token = get_user_token(client)
     
     # Teste reset de senha com token de usuário comum (deve falhar)
-    response = client.post(f'/api/users/{regular_user.id}/reset-password', json={'new_password': 'newpass123'}, headers={'Authorization': f'Bearer {user_token}'})
+    response = client.post(f'/api/users/{regular_user.id}/reset-password', json={'nova_senha': 'newpass123'}, headers={'Authorization': f'Bearer {user_token}'})
     assert response.status_code == 403
     
     # Teste reset de senha com token de admin (deve passar)
-    response = client.post(f'/api/users/{regular_user.id}/reset-password', json={'new_password': 'newpass123'}, headers={'Authorization': f'Bearer {admin_token}'})
+    response = client.post(f'/api/users/{regular_user.id}/reset-password', json={'nova_senha': 'newpass123'}, headers={'Authorization': f'Bearer {admin_token}'})
     assert response.status_code == 200
 
 
@@ -166,3 +166,96 @@ def test_list_users_pagination(client, admin_user):
     data = response.get_json()
     assert isinstance(data['items'], list)
     assert data['page'] == 2
+
+
+def test_create_user_duplicate_email(client, admin_user, regular_user):
+    """Teste: criação com email já existente retorna 400."""
+    admin_token = get_admin_token(client)
+    data = {
+        'nome': 'dup',
+        'email': 'user@example.com',
+        'senha': 'pass123',
+        'tipo': 'autor'
+    }
+    response = client.post('/api/users', json=data, headers={'Authorization': f'Bearer {admin_token}'})
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+
+def test_create_user_invalid_tipo(client, admin_user):
+    """Teste: tipo deve aceitar apenas 'admin' ou 'autor'."""
+    admin_token = get_admin_token(client)
+    data = {'nome': 'x', 'email': 'x@example.com', 'senha': 'pass123', 'tipo': 'user'}
+    response = client.post('/api/users', json=data, headers={'Authorization': f'Bearer {admin_token}'})
+    assert response.status_code == 400
+
+
+def test_create_user_invalid_email(client, admin_user):
+    """Teste: email sem '@' é rejeitado."""
+    admin_token = get_admin_token(client)
+    data = {'nome': 'x', 'email': 'sem-arroba', 'senha': 'pass123', 'tipo': 'autor'}
+    response = client.post('/api/users', json=data, headers={'Authorization': f'Bearer {admin_token}'})
+    assert response.status_code == 400
+
+
+def test_reset_password_bad_payload(client, admin_user, regular_user):
+    """Teste: reset de senha sem body ou com senha vazia retorna 400."""
+    admin_token = get_admin_token(client)
+
+    response = client.post(
+        f'/api/users/{regular_user.id}/reset-password',
+        headers={'Authorization': f'Bearer {admin_token}'}
+    )
+    assert response.status_code == 400
+
+    response = client.post(
+        f'/api/users/{regular_user.id}/reset-password',
+        json={'nova_senha': ''},
+        headers={'Authorization': f'Bearer {admin_token}'}
+    )
+    assert response.status_code == 400
+
+
+def test_reset_password_user_not_found(client, admin_user):
+    """Teste: reset de senha para usuário inexistente retorna 404."""
+    admin_token = get_admin_token(client)
+    response = client.post(
+        '/api/users/999999/reset-password',
+        json={'nova_senha': 'newpass123'},
+        headers={'Authorization': f'Bearer {admin_token}'}
+    )
+    assert response.status_code == 404
+
+
+def test_update_profile_duplicate_email(client, admin_user, regular_user):
+    """Teste: edição de perfil não permite email já existente (IntegrityError -> 400)."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id}',
+        json={'email': 'admin@example.com'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+
+def test_pagination_attack_and_invalid_types(client, admin_user):
+    """Teste: size > 100 é limitado e tipos inválidos caem no default."""
+    admin_token = get_admin_token(client)
+    headers = {'Authorization': f'Bearer {admin_token}'}
+
+    response = client.get('/api/users?page=1&size=1000', headers=headers)
+    assert response.status_code == 200
+    assert response.get_json()['size'] == 100
+
+    response = client.get('/api/users?page=abc&size=xyz', headers=headers)
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['page'] == 1
+    assert data['size'] == 10
+
+    response = client.get('/api/users?page=-5&size=-10', headers=headers)
+    assert response.status_code == 200
+    data = response.get_json()
+    assert data['page'] == 1
+    assert data['size'] == 10
