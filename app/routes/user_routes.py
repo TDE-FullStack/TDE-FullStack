@@ -1,0 +1,53 @@
+from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
+from app.utils import admin_required
+from app.services.user_service import UserService
+
+user_bp = Blueprint('user', __name__)
+
+@user_bp.route('/users', methods=['POST'])
+@admin_required
+def create_user():
+    data = request.get_json()
+    current_user_id = get_jwt_identity()
+    result, status = UserService.create_user(data, current_user_id)
+    return jsonify(result), status
+
+@user_bp.route('/users', methods=['GET'])
+@admin_required
+def get_users():
+    page = int(request.args.get('page', 1))
+    size = int(request.args.get('size', 10))
+    users = UserService.get_all_users(page, size)
+    return jsonify(users), 200
+
+@user_bp.route('/users/<int:user_id>', methods=['PUT'])
+@jwt_required()
+def update_user(user_id):
+    if str(get_jwt_identity()) != str(user_id):
+        return jsonify({"error": "Acesso negado"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return jsonify({"error": "Dados inválidos"}), 400
+    if set(data) - {'nome', 'email'}:
+        return jsonify({"error": "Apenas nome e email podem ser alterados"}), 400
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 255
+           for value in data.values()):
+        return jsonify({"error": "Nome e email devem ser textos não vazios de até 255 caracteres"}), 400
+
+    result, status = UserService.update_self_data(user_id, data)
+    return jsonify(result), status
+
+@user_bp.route('/users/<int:user_id>', methods=['DELETE'])
+@admin_required
+def delete_user(user_id):
+    result, status = UserService.delete_user(user_id)
+    return jsonify(result), status
+
+@user_bp.route('/users/<int:user_id>/reset-password', methods=['POST'])
+@admin_required
+def reset_password(user_id):
+    data = request.get_json(silent=True)
+    result, status = UserService.reset_password(user_id, data)
+    return jsonify(result), status

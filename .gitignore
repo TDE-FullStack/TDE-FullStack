@@ -1,0 +1,20 @@
+# Ambientes Virtuais
+venv/
+.venv/
+env/
+
+# Cache e Compilação
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Variáveis de Ambiente
+.env
+
+# Banco de dados local
+*.db
+*.sqlite3
+
+# Arquivos de configuração do editor
+.clinerules
+auditoria_opencode.md

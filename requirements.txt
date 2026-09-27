@@ -1,0 +1,6 @@
+Flask
+SQLAlchemy
+Flask-SQLAlchemy
+Flask-JWT-Extended
+python-dotenv
+psycopg2-binary
