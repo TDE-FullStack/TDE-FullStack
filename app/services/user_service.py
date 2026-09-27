@@ -8,7 +8,7 @@ MAX_TEXT_LENGTH = 255
 
 class UserService:
     @staticmethod
-    def create_user(data, current_user_id=None):
+    def create_user(data):
         if not isinstance(data, dict) or not data:
             return {"error": "Dados inválidos"}, 400
 
@@ -60,9 +60,15 @@ class UserService:
             return {"error": "Usuário não encontrado"}, 404
 
         if 'nome' in data:
-            user.nome = data['nome']
+            nome = data['nome']
+            if not isinstance(nome, str) or not nome.strip() or len(nome) > MAX_TEXT_LENGTH:
+                return {"error": "nome deve ser um texto não vazio de até 255 caracteres"}, 400
+            user.nome = nome
         if 'email' in data:
-            user.email = data['email']
+            email = data['email']
+            if not isinstance(email, str) or '@' not in email or len(email) > MAX_TEXT_LENGTH:
+                return {"error": "email inválido"}, 400
+            user.email = email
 
         try:
             db.session.commit()
@@ -119,6 +125,9 @@ class UserService:
 
         if not user.check_password(senha_atual):
             return {"error": "Senha atual incorreta"}, 400
+
+        if senha_atual == nova_senha:
+            return {"error": "Nova senha deve ser diferente da senha atual"}, 400
 
         user.set_password(nova_senha)
         db.session.commit()

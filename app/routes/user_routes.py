@@ -1,6 +1,6 @@
 from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.utils import admin_required, get_pagination_params
+from app.utils import admin_required, get_pagination_params, no_content
 from app.services.user_service import UserService
 
 user_bp = Blueprint('user', __name__)
@@ -12,8 +12,7 @@ def create_user():
     data = request.get_json(silent=True)
     if data is None:
         return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
-    current_user_id = get_jwt_identity()
-    result, status = UserService.create_user(data, current_user_id)
+    result, status = UserService.create_user(data)
     return jsonify(result), status
 
 
@@ -51,7 +50,7 @@ def update_user(user_id):
 def delete_user(user_id):
     result, status = UserService.delete_user(user_id)
     if status == 204:
-        return '', 204
+        return no_content()
     return jsonify(result), status
 
 

@@ -31,3 +31,15 @@ def test_login_wrong_credentials(client):
     response = client.post('/api/login', json={'email': 'nobody@example.com', 'senha': 'wrong'})
     assert response.status_code == 401
     assert 'error' in response.get_json()
+
+
+def test_login_invalid_types(client):
+    response = client.post('/api/login', json={'email': 123, 'senha': []})
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+    response = client.post('/api/login', json={'email': {'a': 1}, 'senha': 'x'})
+    assert response.status_code == 400
+
+    response = client.post('/api/login', json={'email': '   ', 'senha': '   '})
+    assert response.status_code == 400

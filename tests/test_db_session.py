@@ -1,6 +1,5 @@
 import pytest
 from app.models.usuario import Usuario
-from werkzeug.security import generate_password_hash
 from app import db
 
 

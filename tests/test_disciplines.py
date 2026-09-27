@@ -46,10 +46,11 @@ def auth(token):
     return {'Authorization': f'Bearer {token}'}
 
 
-def test_list_disciplines_requires_jwt(client, admin_token):
+def test_list_disciplines_is_public(client, admin_token):
     response = client.get('/api/disciplines')
-    assert response.status_code == 401
-    assert 'error' in response.get_json()
+    assert response.status_code == 200
+    data = response.get_json()
+    assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
 
 
 def test_create_and_list_disciplines(client, admin_token, course_id):
@@ -140,6 +141,14 @@ def test_update_discipline(client, admin_token, user_token, course_id):
 
     response = client.put(f'/api/disciplines/{discipline_id}', json={'turno': 'Manha'}, headers=auth(admin_token))
     assert response.status_code == 400
+
+    response = client.put(
+        f'/api/disciplines/{discipline_id}',
+        json={'nome': 'x' * 256},
+        headers=auth(admin_token),
+    )
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
 
 
 def test_delete_discipline_only_admin(client, admin_token, user_token, course_id):

@@ -37,10 +37,11 @@ def auth(token):
     return {'Authorization': f'Bearer {token}'}
 
 
-def test_list_courses_requires_jwt(client, admin_token):
+def test_list_courses_is_public(client, admin_token):
     response = client.get('/api/courses')
-    assert response.status_code == 401
-    assert 'error' in response.get_json()
+    assert response.status_code == 200
+    data = response.get_json()
+    assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
 
 
 def test_create_and_list_courses(client, admin_token):

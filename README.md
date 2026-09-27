@@ -3,10 +3,16 @@
 Este projeto é uma aplicação backend em Python/Flask para gerenciamento de cursos, disciplinas e usuários, desenvolvido como parte do Trabalho de Desenvolvimento de Engenharia (TDE) do curso de Engenharia da Computação.
 
 ## Funcionalidades
-- Autenticação JWT
-- CRUD de Usuários (apenas Admin)
-- CRUD de Cursos (apenas Admin)
-- CRUD de Disciplinas (apenas Admin)
+- Autenticação JWT (`POST /api/login`)
+- Usuários:
+  - `POST /api/users` — criar (apenas Admin)
+  - `GET /api/users` — listar com paginação (apenas Admin)
+  - `PUT /api/users/<id>` — atualizar os próprios dados
+  - `PUT /api/users/<id>/change-password` — alterar a própria senha
+  - `POST /api/users/<id>/reset-password` — resetar senha (apenas Admin)
+  - `DELETE /api/users/<id>` — remover (apenas Admin)
+- Cursos: leitura pública (`GET`); criação/edição/remoção apenas Admin
+- Disciplinas: leitura pública (`GET`, inclusive por curso); criação/edição/remoção apenas Admin
 
 ## Tecnologias
 - Python 3

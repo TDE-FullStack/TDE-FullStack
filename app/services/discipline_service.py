@@ -97,6 +97,8 @@ class DisciplineService:
         if 'nome' in data:
             if not isinstance(data['nome'], str) or not data['nome'].strip():
                 return {"error": "Nome inválido"}, 400
+            if len(data['nome']) > 255:
+                return {"error": "Nome deve ter até 255 caracteres"}, 400
             discipline.nome = data['nome'].strip()
         if 'descricao' in data:
             if data['descricao'] is not None and (

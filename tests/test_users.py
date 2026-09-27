@@ -1,9 +1,6 @@
 import pytest
 from app.models.usuario import Usuario
-from werkzeug.security import generate_password_hash
 from app import db
-from app.services.user_service import UserService
-from app.routes.auth_routes import login
 
 
 def get_admin_token(client):
@@ -96,7 +93,7 @@ def test_update_user_not_self(client, regular_user):
     
     # Teste atualização de outro usuário (deve falhar)
     response = client.put(f'/api/users/{regular_user.id + 1}', json={'username': 'hacker'}, headers={'Authorization': f'Bearer {user_token}'})
-    assert response.status_code == 404 or response.status_code == 403
+    assert response.status_code == 403
 
 
 def test_change_password_self(client, regular_user):
@@ -146,6 +143,18 @@ def test_change_password_not_self(client, regular_user):
         headers={'Authorization': f'Bearer {user_token}'}
     )
     assert response.status_code == 403
+
+
+def test_change_password_same_as_current(client, regular_user):
+    """Teste: nova senha igual à senha atual é rejeitada com 400."""
+    user_token = get_user_token(client)
+    response = client.put(
+        f'/api/users/{regular_user.id}/change-password',
+        json={'senha_atual': 'user123', 'nova_senha': 'user123'},
+        headers={'Authorization': f'Bearer {user_token}'}
+    )
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
 
 
 def test_delete_user_only_admin(client, admin_user, regular_user):
