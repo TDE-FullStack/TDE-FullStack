@@ -26,11 +26,11 @@ instance/
 .clinerules
 
 # Arquivos de Documentação
+docs_historico/
 Arquitetura.md
 Feedback_QA_Analise.md
 PLANO_DE_ACAO_TDE2.md
 Plano_Economia_de_Tokens.md
 Prompt_DEV_Pendencias.md
-
 Relatorio.md
 PLANO_DE_ACAO_TDE2.md
