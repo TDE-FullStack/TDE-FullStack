@@ -11,8 +11,12 @@ class UserService:
             return {"error": "Email já cadastrado"}, 400
             
         # Verificar se o usuário atual é admin
-        if current_user_id:
-            current_user = Usuario.query.get(current_user_id)
+        if current_user_id is not None:
+            try:
+                current_user_id = int(current_user_id)
+            except (TypeError, ValueError):
+                return {"error": "Acesso negado"}, 403
+            current_user = db.session.get(Usuario, current_user_id)
             if not current_user or current_user.tipo != 'admin':
                 return {"error": "Acesso negado"}, 403
         
@@ -75,5 +79,14 @@ class UserService:
 
     @staticmethod
     def get_all_users(page, size):
-        paginated =Usuario.query.paginate(page=page, per_page=size, error_out=False)
-        return [{"id": u.id, "nome": u.nome, "email": u.email, "tipo": u.tipo} for u in paginated.items]
+        paginated = Usuario.query.paginate(page=page, per_page=size, error_out=False)
+        return {
+            "items": [
+                {"id": u.id, "nome": u.nome, "email": u.email, "tipo": u.tipo}
+                for u in paginated.items
+            ],
+            "total": paginated.total,
+            "page": paginated.page,
+            "size": paginated.per_page,
+            "pages": paginated.pages,
+        }

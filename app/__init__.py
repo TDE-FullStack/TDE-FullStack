@@ -21,6 +21,10 @@ def create_app(test_config=None):
     db.init_app(app)
     jwt.init_app(app)
 
+    # Registro dos error handlers globais (JSON padronizado)
+    from app.errors import register_error_handlers
+    register_error_handlers(app)
+
     # Importacao e registro dos blueprints
     from app.routes.auth_routes import auth_bp
     from app.routes.user_routes import user_bp

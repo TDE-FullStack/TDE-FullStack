@@ -151,11 +151,18 @@ def test_list_users_pagination(client, admin_user):
     response = client.get('/api/users?page=1&size=3', headers={'Authorization': f'Bearer {admin_token}'})
     assert response.status_code == 200
     data = response.get_json()
-    assert isinstance(data, list)
-    assert len(data) <= 3
-    
+    assert isinstance(data, dict)
+    assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
+    assert isinstance(data['items'], list)
+    assert len(data['items']) <= 3
+    assert data['page'] == 1
+    assert data['size'] == 3
+    assert data['total'] >= 5
+    assert data['pages'] >= 2
+
     # Teste página 2
     response = client.get('/api/users?page=2&size=3', headers={'Authorization': f'Bearer {admin_token}'})
     assert response.status_code == 200
     data = response.get_json()
-    assert isinstance(data, list)
+    assert isinstance(data['items'], list)
+    assert data['page'] == 2
