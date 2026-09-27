@@ -1,0 +1,46 @@
+# Contexto e Regras do Projeto (.clinerules)
+
+## 1. Stack Tecnológica
+- **Linguagem:** Python 3
+- **Framework Web:** Flask (Application Factory pattern)
+- **ORM / BD:** Flask-SQLAlchemy, SQLAlchemy, PostgreSQL / SQL (`psycopg2-binary`)
+- **Autenticação:** Flask-JWT-Extended, Werkzeug (hashing de senha)
+- **Testes:** Pytest (fixtures em `tests/conftest.py`)
+- **Ambiente:** `python-dotenv`
+
+## 2. Estrutura de Pastas Simplificada
+```
+/
+├── app/
+│   ├── models/       # Entidades e tabelas SQLAlchemy
+│   ├── routes/       # Blueprints do Flask (Endpoints API)
+│   ├── services/     # Regras de negócio da aplicação
+│   ├── utils.py      # Decoradores e rotinas auxiliares (ex: @admin_required)
+│   └── __init__.py   # Application Factory (create_app)
+├── tests/            # Testes automatizados Pytest
+├── .env / .env.example
+├── requirements.txt  # Dependências Python
+└── run.py            # Entry point da aplicação Flask
+```
+
+## 3. Padrões de Código Observados
+- **Arquitetura em Camadas:** Separada em `routes` (HTTP), `services` (negócio) e `models` (banco de dados).
+- **Application Factory:** Instanciação do app via `create_app()` registrando Blueprints e extensões.
+- **Convenções:** `snake_case` para variáveis/funções/módulos, `PascalCase` para classes.
+- **Respostas da API:** JSON padronizado com status HTTP explícitos (`(jsonify(...), status_code)`).
+
+## 4. Regras para Economia de Tokens
+- **Pastas Ignoradas:** NUNCA ler ou inspecionar `__pycache__`, `.pytest_cache`, `instance`, `.git`, `.venv`, `venv`, `node_modules`, `dist`, `build`.
+- **Edições Parciais:** Utilizar edições cirúrgicas (`editor` especificando `old_text` e `new_text`) em vez de reescrever arquivos inteiros.
+- **Respostas Concisas:** Ser direto e objetivo, focando no código e ações sem explicações prolixas ou redundantes.
+- **Chamadas em Lote:** Executar chamadas de ferramentas independentes (`read_files`, `run_commands`, `editor`) em paralelo na mesma resposta.
+
+## 4.1 REGRA STRICT DE CONTEXTO
+- **REGRA STRICt DE CONTEXTO:** É EXPRESSAMENTE PROIBIDO fazer varreduras em múltiplos arquivos .py ou ler a árvore de diretórios para buscar contexto. Ao iniciar, leia EXCLUSIVAMENTE o `Relatorio.md` (para saber o status) e o `Arquitetura.md` (para entender as regras e contratos). Leia arquivos de código-fonte apenas e somente se for editá-los.
+- **REGRA DE CONTEXTO:** Leia apenas o Relatorio.md e Arquitetura.md ao iniciar a sessão. Não faça varreduras de diretório.
+
+## 5. Regras Permanentes
+- **SQLAlchemy 2.0+:** Sempre utilizar `db.session.get(Model, id)` em vez do depreciado `Model.query.get(id)`.
+- **Segurança JWT:** A variável `JWT_SECRET_KEY` deve sempre ter no mínimo 32 bytes.
+- **Padrão de Respostas HTTP:** Seguir estritamente 200/201 (Sucesso), 204 (Delete com sucesso), 400 (Bad Request / Erro de Validação), 404 (Not Found).
+- **Nomenclatura BD:** As tabelas no banco de dados estão em português (ex: `usuario_curso`, `usuarios`), respeitar esse mapeamento no SQLAlchemy.
