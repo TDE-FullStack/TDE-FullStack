@@ -32,6 +32,13 @@ Este projeto é uma aplicação backend em Python/Flask para gerenciamento de cu
    python run.py
    ```
 
+## Plano de evolução
+
+O plano de ação para o TDE2 está em [`PLANO_DE_ACAO_TDE2.md`](PLANO_DE_ACAO_TDE2.md).
+Ele define a ordem de execução, critérios de aceite, responsabilidades, testes,
+segurança e formato de repasse para que outro desenvolvedor possa continuar o
+projeto sem perder o baseline aprovado do TDE1.
+
 ## Estrutura do Projeto
 ```
 /

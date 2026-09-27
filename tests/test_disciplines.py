@@ -1,37 +1,8 @@
 import pytest
 from app import db
-from app.models.usuario import Usuario
 from app.models.curso import Curso
 from app.models.disciplina import Disciplina
-
-
-def create_user(nome, email, senha, tipo):
-    user = Usuario(nome=nome, email=email, tipo=tipo)
-    user.set_password(senha)
-    db.session.add(user)
-    db.session.commit()
-    return user
-
-
-def get_token(client, email, senha):
-    response = client.post('/api/login', json={'email': email, 'senha': senha})
-    assert response.status_code == 200
-    return response.json['access_token']
-
-
-@pytest.fixture
-def admin_token(app, client):
-    with app.app_context():
-        create_user('admin', 'admin@example.com', 'admin123', 'admin')
-    return get_token(client, 'admin@example.com', 'admin123')
-
-
-@pytest.fixture
-def user_token(app, client):
-    with app.app_context():
-        create_user('user', 'user@example.com', 'user123', 'autor')
-    return get_token(client, 'user@example.com', 'user123')
-
+from tests.helpers import auth
 
 @pytest.fixture
 def course_id(app):
@@ -42,8 +13,6 @@ def course_id(app):
         return course.id
 
 
-def auth(token):
-    return {'Authorization': f'Bearer {token}'}
 
 
 def test_list_disciplines_is_public(client, admin_token):

@@ -1,4 +1,15 @@
-# Arquitetura do Projeto
+# Arquitetura operacional
+
+## Mapa de arquivos por tarefa
+
+| Tarefa | Arquivos a ler primeiro |
+|---|---|
+| Autenticação e sessão | `app/routes/auth_routes.py`, `app/models/usuario.py`, `tests/test_auth.py` |
+| Usuários | `app/routes/user_routes.py`, `app/services/user_service.py`, `app/models/usuario.py`, `tests/test_users.py` |
+| Cursos | `app/routes/course_routes.py`, `app/services/course_service.py`, `app/models/curso.py`, `tests/test_courses.py` |
+| Disciplinas | `app/routes/discipline_routes.py`, `app/services/discipline_service.py`, `app/models/disciplina.py`, `tests/test_disciplines.py` |
+| Banco de dados | `app/__init__.py`, `app/models/`, `tests/test_db_session.py` |
+| Contratos HTTP | esta seção, rota afetada e teste do endpoint |
 
 ## Stack
 - **Backend:** Flask com Application Factory e Blueprints.

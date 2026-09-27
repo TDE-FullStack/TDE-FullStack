@@ -18,3 +18,23 @@ def app():
 @pytest.fixture
 def client(app):
     return app.test_client()
+
+@pytest.fixture
+def admin_token(app, client):
+    admin = Usuario(nome='admin', email='admin@example.com', tipo='admin')
+    admin.set_password('admin123')
+    db.session.add(admin)
+    db.session.commit()
+    response = client.post('/api/login', json={'email': admin.email, 'senha': 'admin123'})
+    assert response.status_code == 200
+    return response.json['access_token']
+
+@pytest.fixture
+def user_token(app, client):
+    user = Usuario(nome='user', email='user@example.com', tipo='autor')
+    user.set_password('user123')
+    db.session.add(user)
+    db.session.commit()
+    response = client.post('/api/login', json={'email': user.email, 'senha': 'user123'})
+    assert response.status_code == 200
+    return response.json['access_token']
