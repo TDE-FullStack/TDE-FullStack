@@ -1,0 +1,5 @@
+$kind: http-request
+name: Delete Discipline
+method: DELETE
+url: "{{baseUrl}}/api/disciplines/6"
+order: 6000

@@ -1,0 +1,15 @@
+$kind: http-request
+name: Create Discipline
+method: POST
+url: "{{baseUrl}}/api/disciplines"
+order: 4000
+body:
+  type: json
+  content: |-
+    {
+      "nome": "Programação Web",
+      "descricao": "Desenvolvimento de aplicações web",
+      "carga_horaria": 80,
+      "turno": "Noturno",
+      "curso_id": 1
+    }

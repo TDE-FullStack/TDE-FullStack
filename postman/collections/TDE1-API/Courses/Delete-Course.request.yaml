@@ -1,0 +1,5 @@
+$kind: http-request
+name: Delete Course
+method: DELETE
+url: "{{baseUrl}}/api/courses/5"
+order: 5000

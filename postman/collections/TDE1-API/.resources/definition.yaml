@@ -1,0 +1,8 @@
+$kind: collection
+name: 'TDE 1 - API'
+description: 'Coleção de endpoints da API do projeto TDE 1 — Full Stack.'
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{token}}'

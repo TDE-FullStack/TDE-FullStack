@@ -1,0 +1,8 @@
+$kind: http-request
+name: Get Disciplines by Course
+method: GET
+url: "{{baseUrl}}/api/courses/2/disciplines?page=1&size=10"
+order: 3000
+queryParams:
+  page: "1"
+  size: "10"

@@ -1,0 +1,12 @@
+$kind: http-request
+name: Update Course
+method: PUT
+url: "{{baseUrl}}/api/courses/5"
+order: 4000
+body:
+  type: json
+  content: |-
+    {
+      "nome": "Engenharia de Pesca Atualizado",
+      "codigo": "ES001"
+    }

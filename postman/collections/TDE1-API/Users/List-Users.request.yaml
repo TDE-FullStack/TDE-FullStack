@@ -1,0 +1,10 @@
+$kind: http-request
+name: 'List Users'
+method: GET
+url: '{{baseUrl}}/api/users?page=1&size=10'
+order: 1000
+queryParams:
+  - key: page
+    value: '1'
+  - key: size
+    value: '10'

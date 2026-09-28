@@ -1,0 +1,5 @@
+$kind: http-request
+name: Delete User
+method: DELETE
+url: "{{baseUrl}}/api/users/2"
+order: 4000

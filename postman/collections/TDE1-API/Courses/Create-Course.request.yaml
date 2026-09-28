@@ -1,0 +1,13 @@
+$kind: http-request
+name: Create Course
+method: POST
+url: "{{baseUrl}}/api/courses"
+order: 3000
+body:
+  type: json
+  content: |-
+    {
+      "nome": "Engenharia de Pesca",
+      "descricao": "Curso de graduação",
+      "formato_aula": "presencial"
+    }

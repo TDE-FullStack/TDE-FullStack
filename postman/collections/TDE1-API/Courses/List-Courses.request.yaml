@@ -1,0 +1,10 @@
+$kind: http-request
+name: 'List Courses'
+method: GET
+url: '{{baseUrl}}/api/courses?page=1&size=10'
+order: 1000
+queryParams:
+  - key: page
+    value: '1'
+  - key: size
+    value: '10'

@@ -1,0 +1,13 @@
+$kind: http-request
+name: Update Discipline
+method: PUT
+url: "{{baseUrl}}/api/disciplines/6"
+order: 5000
+body:
+  type: json
+  content: |-
+    {
+      "nome": "Algoritmos Avançados de Pesca",
+      "codigo": "ALG002",
+      "curso_id": 1
+    }

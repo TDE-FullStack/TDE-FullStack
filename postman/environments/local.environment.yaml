@@ -1,0 +1,6 @@
+name: TDE 1 - Local
+values:
+  - key: baseUrl
+    value: 'http://localhost:5001'
+  - key: token
+    value: ''
