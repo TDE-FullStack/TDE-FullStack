@@ -1,15 +1,15 @@
 # TDE1 - API de Gestão de Avaliações (Full Stack)
 
-Equipe:
-Daniel Marques Carvalho
-Guilherme Brito dos Santos
-Maria Ellen de Jesus Pedreira Santana
-Paulo Ayran Silva de Souza Pinheiro de Assis
-William Costa Correia
-
 Aplicação backend em **Python/Flask** para gerenciamento de cursos, disciplinas e usuários, desenvolvida como parte do Trabalho de Desenvolvimento de Engenharia (TDE) do curso de Engenharia da Computação.
 
 Este guia foi escrito para que qualquer pessoa (inclusive o professor) consiga **subir o projeto, criar/logar como Admin e testar todos os endpoints pelo Postman** sem dificuldade.
+
+## Equipe:
+- Daniel Marques Carvalho
+- Guilherme Brito dos Santos
+- Maria Ellen de Jesus Pedreira Santana
+- Paulo Ayran Silva de Souza Pinheiro de Assis
+- William Costa Correia
 
 ---
 
