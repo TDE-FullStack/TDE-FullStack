@@ -2,6 +2,8 @@ import pytest
 from app import db
 from app.models.usuario import Usuario
 from tests.helpers import auth
+from app.models.curso import Curso
+from app.models.disciplina import Disciplina
 
 
 def test_create_user_only_admin(client, admin_user, regular_user, admin_token, user_token):
@@ -256,3 +258,33 @@ def test_pagination_attack_and_invalid_types(client, admin_user, admin_token):
     data = response.get_json()
     assert data['page'] == 1
     assert data['size'] == 10
+
+def test_link_and_unlink_course_and_discipline(client, admin_token, regular_user):
+    with client.application.app_context():
+        curso = Curso(nome="Curso Relacionamento", formato_aula="presencial")
+        db.session.add(curso)
+        db.session.commit()
+        c_id = curso.id
+
+        disc = Disciplina(nome="Disc Relacionamento", carga_horaria=60, turno="Noturno", curso_id=c_id)
+        db.session.add(disc)
+        db.session.commit()
+        d_id = disc.id
+
+    res = client.post(f'/api/users/{regular_user.id}/courses/{c_id}', headers=auth(admin_token))
+    assert res.status_code == 200
+    
+    res = client.post(f'/api/users/{regular_user.id}/disciplines/{d_id}', headers=auth(admin_token))
+    assert res.status_code == 200
+    
+    res = client.get(f'/api/users/{regular_user.id}', headers=auth(admin_token))
+    assert res.status_code == 200
+    data = res.get_json()
+    assert len(data['cursos']) == 1
+    assert len(data['disciplinas']) == 1
+    
+    res = client.delete(f'/api/users/{regular_user.id}/disciplines/{d_id}', headers=auth(admin_token))
+    assert res.status_code == 204
+
+    res = client.delete(f'/api/users/{regular_user.id}/courses/{c_id}', headers=auth(admin_token))
+    assert res.status_code == 204

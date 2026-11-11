@@ -1,5 +1,7 @@
 from app import db
 from app.models.usuario import Usuario
+from app.models.curso import Curso
+from app.models.disciplina import Disciplina
 from sqlalchemy.exc import IntegrityError
 
 VALID_TIPOS = {'admin', 'autor'}
@@ -7,6 +9,34 @@ MAX_TEXT_LENGTH = 255
 
 
 class UserService:
+    @staticmethod
+    def _serialize_user(user, include_relations=False):
+        data = {
+            "id": user.id,
+            "nome": user.nome,
+            "email": user.email,
+            "tipo": user.tipo
+        }
+        if include_relations:
+            data["cursos"] = [{"id": c.id, "nome": c.nome} for c in user.cursos]
+            data["disciplinas"] = [{"id": d.id, "nome": d.nome} for d in user.disciplinas]
+        return data
+
+    @staticmethod
+    def get_by_id(user_id, requester_id):
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+        
+        requester = db.session.get(Usuario, int(requester_id))
+        is_admin = requester and requester.tipo == 'admin'
+        is_self = str(user_id) == str(requester_id)
+
+        if not is_admin and not is_self:
+            return {"error": "Acesso negado"}, 403
+
+        return UserService._serialize_user(user, include_relations=True), 200
+
     @staticmethod
     def create_user(data):
         if not isinstance(data, dict) or not data:
@@ -44,14 +74,14 @@ class UserService:
         # @admin_required aplicado na rota. Não duplicar aqui.
 
         novo_usuario = Usuario(
-            email=email,
-            nome=nome,
+            email=email.strip().lower(),
+            nome=nome.strip(),
             tipo=tipo
         )
         novo_usuario.set_password(senha)
         db.session.add(novo_usuario)
         db.session.commit()
-        return {"message": "Usuário criado com sucesso"}, 201
+        return {"message": "Usuário criado com sucesso", "id": novo_usuario.id}, 201
 
     @staticmethod
     def update_self_data(user_id, data):
@@ -63,12 +93,12 @@ class UserService:
             nome = data['nome']
             if not isinstance(nome, str) or not nome.strip() or len(nome) > MAX_TEXT_LENGTH:
                 return {"error": "nome deve ser um texto não vazio de até 255 caracteres"}, 400
-            user.nome = nome
+            user.nome = nome.strip()
         if 'email' in data:
             email = data['email']
             if not isinstance(email, str) or '@' not in email or len(email) > MAX_TEXT_LENGTH:
                 return {"error": "email inválido"}, 400
-            user.email = email
+            user.email = email.strip().lower()
 
         try:
             db.session.commit()
@@ -83,6 +113,11 @@ class UserService:
         user = db.session.get(Usuario, user_id)
         if not user:
             return {"error": "Usuário não encontrado"}, 404
+        
+        has_questoes = hasattr(user, 'questoes') and getattr(user, 'questoes', None)
+        has_avaliacoes = hasattr(user, 'avaliacoes') and getattr(user, 'avaliacoes', None)
+        if has_questoes or has_avaliacoes:
+            return {"error": "Não é possível remover usuário com questões ou avaliações cadastradas"}, 400
 
         user.cursos = []
         user.disciplinas = []
@@ -146,3 +181,67 @@ class UserService:
             "size": paginated.per_page,
             "pages": paginated.pages,
         }
+
+    @staticmethod
+    def add_course(user_id, course_id):
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+        course = db.session.get(Curso, course_id)
+        if not course:
+            return {"error": "Curso não encontrado"}, 404
+
+        if course in user.cursos:
+            return {"error": "Usuário já está associado a este curso"}, 400
+
+        user.cursos.append(course)
+        db.session.commit()
+        return {"message": "Curso vinculado com sucesso"}, 200
+
+    @staticmethod
+    def remove_course(user_id, course_id):
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+        course = db.session.get(Curso, course_id)
+        if not course:
+            return {"error": "Curso não encontrado"}, 404
+
+        if course not in user.cursos:
+            return {"error": "Usuário não possui vínculo com este curso"}, 400
+
+        user.cursos.remove(course)
+        db.session.commit()
+        return None, 204
+
+    @staticmethod
+    def add_discipline(user_id, discipline_id):
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+        discipline = db.session.get(Disciplina, discipline_id)
+        if not discipline:
+            return {"error": "Disciplina não encontrada"}, 404
+
+        if discipline in user.disciplinas:
+            return {"error": "Usuário já está associado a esta disciplina"}, 400
+
+        user.disciplinas.append(discipline)
+        db.session.commit()
+        return {"message": "Disciplina vinculada com sucesso"}, 200
+
+    @staticmethod
+    def remove_discipline(user_id, discipline_id):
+        user = db.session.get(Usuario, user_id)
+        if not user:
+            return {"error": "Usuário não encontrado"}, 404
+        discipline = db.session.get(Disciplina, discipline_id)
+        if not discipline:
+            return {"error": "Disciplina não encontrada"}, 404
+
+        if discipline not in user.disciplinas:
+            return {"error": "Usuário não possui vínculo com esta disciplina"}, 400
+
+        user.disciplinas.remove(discipline)
+        db.session.commit()
+        return None, 204

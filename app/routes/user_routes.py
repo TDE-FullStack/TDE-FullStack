@@ -24,6 +24,14 @@ def get_users():
     return jsonify(users), 200
 
 
+@user_bp.route('/users/<int:user_id>', methods=['GET'])
+@jwt_required()
+def get_user(user_id):
+    current_user_id = str(get_jwt_identity())
+    result, status = UserService.get_by_id(user_id, current_user_id)
+    return jsonify(result), status
+
+
 @user_bp.route('/users/<int:user_id>', methods=['PUT'])
 @jwt_required()
 def update_user(user_id):
@@ -37,8 +45,7 @@ def update_user(user_id):
         return jsonify({"error": "Dados inválidos"}), 400
     if set(data) - {'nome', 'email'}:
         return jsonify({"error": "Apenas nome e email podem ser alterados"}), 400
-    if any(not isinstance(value, str) or not value.strip() or len(value) > 255
-           for value in data.values()):
+    if any(not isinstance(value, str) or not value.strip() or len(value) > 255 for value in data.values()):
         return jsonify({"error": "Nome e email devem ser textos não vazios de até 255 caracteres"}), 400
 
     result, status = UserService.update_self_data(user_id, data)
@@ -74,4 +81,34 @@ def change_password(user_id):
     if data is None:
         return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
     result, status = UserService.change_password(user_id, data)
+    return jsonify(result), status
+
+@user_bp.route('/users/<int:user_id>/courses/<int:course_id>', methods=['POST'])
+@admin_required
+def link_course(user_id, course_id):
+    result, status = UserService.add_course(user_id, course_id)
+    return jsonify(result), status
+
+
+@user_bp.route('/users/<int:user_id>/courses/<int:course_id>', methods=['DELETE'])
+@admin_required
+def unlink_course(user_id, course_id):
+    result, status = UserService.remove_course(user_id, course_id)
+    if status == 204:
+        return no_content()
+    return jsonify(result), status
+
+@user_bp.route('/users/<int:user_id>/disciplines/<int:discipline_id>', methods=['POST'])
+@admin_required
+def link_discipline(user_id, discipline_id):
+    result, status = UserService.add_discipline(user_id, discipline_id)
+    return jsonify(result), status
+
+
+@user_bp.route('/users/<int:user_id>/disciplines/<int:discipline_id>', methods=['DELETE'])
+@admin_required
+def unlink_discipline(user_id, discipline_id):
+    result, status = UserService.remove_discipline(user_id, discipline_id)
+    if status == 204:
+        return no_content()
     return jsonify(result), status
