@@ -13,10 +13,10 @@ def course_id(app):
         return course.id
 
 
-
-
-def test_list_disciplines_is_public(client, admin_token):
-    response = client.get('/api/disciplines')
+def test_list_disciplines_requires_auth(client, user_token):
+    assert client.get('/api/disciplines').status_code == 401
+    
+    response = client.get('/api/disciplines', headers=auth(user_token))
     assert response.status_code == 200
     data = response.get_json()
     assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
@@ -59,14 +59,16 @@ def test_create_discipline_invalid_payload(client, admin_token, course_id):
     assert response.status_code == 400
 
 
-def test_get_discipline_by_id(client, admin_token, course_id):
+def test_get_discipline_by_id(client, admin_token, course_id, user_token):
     with client.application.app_context():
         discipline = Disciplina(nome='Disc', carga_horaria=60, turno='Noturno', curso_id=course_id)
         db.session.add(discipline)
         db.session.commit()
         discipline_id = discipline.id
 
-    response = client.get(f'/api/disciplines/{discipline_id}', headers=auth(admin_token))
+    assert client.get(f'/api/disciplines/{discipline_id}').status_code == 401
+
+    response = client.get(f'/api/disciplines/{discipline_id}', headers=auth(user_token))
     assert response.status_code == 200
     assert response.get_json()['nome'] == 'Disc'
 
@@ -74,13 +76,15 @@ def test_get_discipline_by_id(client, admin_token, course_id):
     assert response.status_code == 404
 
 
-def test_get_disciplines_by_course(client, admin_token, course_id):
+def test_get_disciplines_by_course(client, admin_token, user_token, course_id):
     with client.application.app_context():
         db.session.add(Disciplina(nome='D1', carga_horaria=60, turno='Noturno', curso_id=course_id))
         db.session.add(Disciplina(nome='D2', carga_horaria=30, turno='Vespertino', curso_id=course_id))
         db.session.commit()
 
-    response = client.get(f'/api/courses/{course_id}/disciplines', headers=auth(admin_token))
+    assert client.get(f'/api/courses/{course_id}/disciplines').status_code == 401
+
+    response = client.get(f'/api/courses/{course_id}/disciplines', headers=auth(user_token))
     assert response.status_code == 200
     data = response.get_json()
     assert isinstance(data, dict)

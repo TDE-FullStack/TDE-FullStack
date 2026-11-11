@@ -4,8 +4,11 @@ from app.models.disciplina import Disciplina
 from tests.helpers import auth
 
 
-def test_list_courses_is_public(client, admin_token):
+def test_list_courses_requires_auth(client, user_token):
     response = client.get('/api/courses')
+    assert response.status_code == 401
+    
+    response = client.get('/api/courses', headers=auth(user_token))
     assert response.status_code == 200
     data = response.get_json()
     assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
@@ -37,14 +40,16 @@ def test_create_course_invalid_payload(client, admin_token):
     assert 'error' in response.get_json()
 
 
-def test_get_course_by_id(client, admin_token):
+def test_get_course_by_id(client, admin_token, user_token):
     with client.application.app_context():
         course = Curso(nome='Curso X', formato_aula='EAD')
         db.session.add(course)
         db.session.commit()
         course_id = course.id
-
-    response = client.get(f'/api/courses/{course_id}', headers=auth(admin_token))
+        
+    assert client.get(f'/api/courses/{course_id}').status_code == 401
+    
+    response = client.get(f'/api/courses/{course_id}', headers=auth(user_token))
     assert response.status_code == 200
     assert response.get_json()['nome'] == 'Curso X'
 
