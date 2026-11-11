@@ -1,0 +1,67 @@
+import pytest
+from app import db
+from app.models.curso import Curso
+from app.models.disciplina import Disciplina
+from app.models.usuario import Usuario
+from tests.helpers import auth
+
+@pytest.fixture
+def setup_question_context(app, regular_user):
+    with app.app_context():
+        curso = Curso(nome="Computação", formato_aula="presencial")
+        db.session.add(curso)
+        db.session.commit()
+
+        disc = Disciplina(nome="Estrutura de Dados", carga_horaria=60, turno="Noturno", curso_id=curso.id)
+        db.session.add(disc)
+        db.session.commit()
+        
+        user = db.session.get(Usuario, regular_user.id)
+        user.disciplinas.append(disc)
+        db.session.commit()
+
+        return disc.id
+
+def test_create_question_success(client, user_token, setup_question_context):
+    disc_id = setup_question_context
+    payload = {
+        "tipo": "multipla_escolha",
+        "dificuldade": "facil",
+        "descricao": "Qual comando SQL é utilizado para remover registros de uma tabela?",
+        "disciplina_id": disc_id,
+        "opcoes": [
+            {"texto": "DROP", "correta": False},
+            {"texto": "DELETE", "correta": True},
+            {"texto": "REMOVE", "correta": False},
+            {"texto": "TRUNCATE TABLE", "correta": False}
+        ]
+    }
+    response = client.post('/api/questions', json=payload, headers=auth(user_token))
+    assert response.status_code == 201
+    assert "id" in response.get_json()
+
+def test_create_question_without_discipline_association(client, app, setup_question_context):
+    with app.app_context():
+        novo_autor = Usuario(nome="Outro Autor", email="outro@teste.com", tipo="autor")
+        novo_autor.set_password("123456")
+        db.session.add(novo_autor)
+        db.session.commit()
+
+    login = client.post('/api/login', json={"email": "outro@teste.com", "senha": "123456"})
+    token = login.get_json()['access_token']
+
+    payload = {
+        "tipo": "aberta",
+        "dificuldade": "media",
+        "descricao": "Diferencie chaves primárias (Primary Keys) de chaves estrangeiras (Foreign Keys) em um banco de dados relacional.",
+        "disciplina_id": setup_question_context
+    }
+    response = client.post('/api/questions', json=payload, headers=auth(token))
+    assert response.status_code == 403
+
+def test_list_questions_by_discipline(client, user_token, setup_question_context):
+    disc_id = setup_question_context
+    response = client.get(f'/api/disciplines/{disc_id}/questions', headers=auth(user_token))
+    assert response.status_code == 200
+    data = response.get_json()
+    assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}

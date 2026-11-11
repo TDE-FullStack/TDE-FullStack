@@ -111,11 +111,13 @@ def create_app(test_config=None):
     from app.routes.user_routes import user_bp
     from app.routes.course_routes import course_bp
     from app.routes.discipline_routes import discipline_bp
+    from app.routes.question_routes import question_bp
 
     app.register_blueprint(auth_bp, url_prefix='/api')
     app.register_blueprint(user_bp, url_prefix='/api')
     app.register_blueprint(course_bp, url_prefix='/api')
     app.register_blueprint(discipline_bp, url_prefix='/api')
+    app.register_blueprint(question_bp, url_prefix='/api')
 
     # Criação automática de tabelas só fora dos testes e com AUTO_INIT_DB ativo.
     # O admin padrão NÃO é criado aqui: use `python scripts/init_db.py` (seed).
