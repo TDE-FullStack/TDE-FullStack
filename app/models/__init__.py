@@ -1,18 +1,25 @@
 from app import db
+from app.models.usuario import Usuario, usuario_curso, usuario_disciplina
+from app.models.curso import Curso
+from app.models.disciplina import Disciplina
+from app.models.questao import Questao, OpcaoQuestao
+from app.models.avaliacao import Avaliacao, AvaliacaoQuestao, TemplateAvaliacao
 
-# Association tables for many-to-many relationships (matching script_banco_tde1.sql)
-usuario_curso = db.Table(
-    'usuario_curso',
-    db.Column('usuario_id', db.Integer, db.ForeignKey('usuarios.id'), primary_key=True),
-    db.Column('curso_id', db.Integer, db.ForeignKey('cursos.id'), primary_key=True)
-)
-
-usuario_disciplina = db.Table(
-    'usuario_disciplina',
-    db.Column('usuario_id', db.Integer, db.ForeignKey('usuarios.id'), primary_key=True),
-    db.Column('disciplina_id', db.Integer, db.ForeignKey('disciplinas.id'), primary_key=True)
-)
-
-# Aliases for compatibility
 user_courses = usuario_curso
 user_disciplines = usuario_disciplina
+
+__all__ = [
+    'db',
+    'Usuario',
+    'usuario_curso',
+    'usuario_disciplina',
+    'user_courses',
+    'user_disciplines',
+    'Curso',
+    'Disciplina',
+    'Questao',
+    'OpcaoQuestao',
+    'Avaliacao',
+    'AvaliacaoQuestao',
+    'TemplateAvaliacao',
+]
