@@ -1,6 +1,17 @@
 from app import db
-from app.models import usuario_curso, usuario_disciplina
 from werkzeug.security import generate_password_hash, check_password_hash
+
+usuario_curso = db.Table(
+    'usuario_curso',
+    db.Column('usuario_id', db.Integer, db.ForeignKey('usuarios.id'), primary_key=True),
+    db.Column('curso_id', db.Integer, db.ForeignKey('cursos.id'), primary_key=True)
+)
+
+usuario_disciplina = db.Table(
+    'usuario_disciplina',
+    db.Column('usuario_id', db.Integer, db.ForeignKey('usuarios.id'), primary_key=True),
+    db.Column('disciplina_id', db.Integer, db.ForeignKey('disciplinas.id'), primary_key=True)
+)
 
 class Usuario(db.Model):
     __tablename__ = 'usuarios'

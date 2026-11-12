@@ -12,8 +12,9 @@ export class AuthService {
   private router = inject(Router);
   private readonly apiUrl = 'http://localhost:5001/api';
   private readonly TOKEN_KEY = 'avaliacoes_jwt_token';
+  private readonly USER_KEY = 'avaliacoes_user_data';
 
-  private currentUserSubject = new BehaviorSubject<Usuario | null>(null);
+  private currentUserSubject = new BehaviorSubject<Usuario | null>(this.getStoredUser());
   public currentUser$ = this.currentUserSubject.asObservable();
 
   constructor() {
@@ -30,12 +31,16 @@ export class AuthService {
   fetchCurrentUser(): Observable<Usuario> {
     const userId = this.getUserIdFromToken();
     return this.http.get<Usuario>(`${this.apiUrl}/users/${userId}`).pipe(
-      tap(user => this.currentUserSubject.next(user))
+      tap(user => {
+        localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+        this.currentUserSubject.next(user);
+      })
     );
   }
 
   logout(): void {
     localStorage.removeItem(this.TOKEN_KEY);
+    localStorage.removeItem(this.USER_KEY);
     this.currentUserSubject.next(null);
     this.router.navigate(['/login']);
   }
@@ -56,11 +61,22 @@ export class AuthService {
     return this.currentUserSubject.value?.tipo === 'admin';
   }
 
+  private getStoredUser(): Usuario | null {
+    const raw = localStorage.getItem(this.USER_KEY);
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as Usuario;
+    } catch {
+      return null;
+    }
+  }
+
   private getUserIdFromToken(): string | null {
     const token = this.getToken();
     if (!token) return null;
     try {
-      const payloadBase64 = token.split('.')[1];
+      const payloadBase64Url = token.split('.')[1];
+      const payloadBase64 = payloadBase64Url.replace(/-/g, '+').replace(/_/g, '/');
       const decoded = JSON.parse(atob(payloadBase64));
       return decoded.sub;
     } catch {
@@ -72,7 +88,11 @@ export class AuthService {
     const userId = this.getUserIdFromToken();
     if (userId) {
       this.fetchCurrentUser().subscribe({
-        error: () => this.logout()
+        error: (err) => {
+          if (err.status === 401) {
+            this.logout();
+          }
+        }
       });
     }
   }
