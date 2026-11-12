@@ -119,6 +119,7 @@ def main():
         seed_admin()
         seed_cursos()
         seed_disciplinas()
+        seed_autor_e_template()
     print("[seed] concluído. Nenhum dado existente foi apagado.")
 
 
