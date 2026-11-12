@@ -2,6 +2,7 @@ import os
 from flask import Flask, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
+from flask_cors import CORS
 
 db = SQLAlchemy()
 jwt = JWTManager()
@@ -70,6 +71,7 @@ def _init_local_database(app):
 
 def create_app(test_config=None):
     app = Flask(__name__)
+    CORS(app)
 
     if test_config:
         app.config.update(test_config)

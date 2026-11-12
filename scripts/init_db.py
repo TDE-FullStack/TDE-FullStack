@@ -12,6 +12,7 @@ from app import create_app, db
 from app.models.curso import Curso
 from app.models.disciplina import Disciplina
 from app.models.usuario import Usuario
+from app.models.avaliacao import TemplateAvaliacao
 
 DEMO_CURSOS = [
     ("Engenharia de Software", "Curso de graduação em Engenharia de Software", "presencial"),
@@ -80,6 +81,34 @@ def seed_disciplinas():
         ))
     db.session.commit()
     print(f"[seed] {len(DEMO_DISCIPLINAS)} disciplinas processadas")
+
+def seed_autor_e_template():
+    autor_email = os.getenv('AUTOR_EMAIL', 'autor@email.com')
+    autor_pass = os.getenv('AUTOR_PASSWORD', 'autor123')
+
+    existing = db.session.execute(
+        db.select(Usuario).filter_by(email=autor_email)
+    ).scalar_one_or_none()
+
+    if existing is None:
+        autor = Usuario(nome='Professor Autor', email=autor_email, tipo='autor')
+        autor.set_password(autor_pass)
+        
+        curso = db.session.execute(db.select(Curso)).scalars().first()
+        disc = db.session.execute(db.select(Disciplina)).scalars().first()
+        if curso:
+            autor.cursos.append(curso)
+        if disc:
+            autor.disciplinas.append(disc)
+            
+        db.session.add(autor)
+        db.session.commit()
+        print(f"[seed] autor criado: {autor_email}")
+    
+    if db.session.execute(db.select(TemplateAvaliacao)).first() is None:
+        db.session.add(TemplateAvaliacao(nome="Template Oficial Institucional", nome_arquivo="template_oficial"))
+        db.session.commit()
+        print("[seed] template padrão inserido")
 
 
 def main():
