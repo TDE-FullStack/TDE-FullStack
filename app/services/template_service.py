@@ -77,6 +77,27 @@ class TemplateService:
         return None, 204
 
     @staticmethod
+    def _formatar_metadados_tipo(tipo):
+        titulos_base = {
+            'AV1': '1ª AVALIAÇÃO (AV1)',
+            'AV2': '2ª AVALIAÇÃO (AV2)',
+            'FINAL': 'AVALIAÇÃO FINAL',
+        }
+        prefixo = tipo.split('-')[0]
+        titulo = titulos_base.get(prefixo, f'AVALIAÇÃO — {tipo}')
+
+        tags = []
+        if 'SEGUNDA-CHAMADA' in tipo:
+            tags.append('2ª CHAMADA')
+        if 'ADAPTADA' in tipo:
+            tags.append('VERSÃO ADAPTADA')
+
+        subtitulo_modalidade = ' • '.join(tags) if tags else 'CHAMADA REGULAR'
+        is_adaptada = 'ADAPTADA' in tipo
+        is_segunda_chamada = 'SEGUNDA-CHAMADA' in tipo
+        return titulo, subtitulo_modalidade, is_adaptada, is_segunda_chamada
+
+    @staticmethod
     def generate_evaluation_pdf(avaliacao_id, template_id, current_user_id):
         avaliacao = db.session.get(Avaliacao, avaliacao_id)
         if not avaliacao:
@@ -89,6 +110,15 @@ class TemplateService:
         template = db.session.get(TemplateAvaliacao, template_id)
         if not template:
             return {"error": "Template não encontrado"}, 404
+
+        titulo_prova, subtitulo_modalidade, is_adaptada, is_segunda_chamada = (
+            TemplateService._formatar_metadados_tipo(avaliacao.tipo)
+        )
+        is_gabarito = 'gabarito' in template.nome_arquivo.lower()
+
+        tam_enunciado = 11.5 if is_adaptada else 10
+        leading_enunciado = 16 if is_adaptada else 14
+        tam_opcao = 11 if is_adaptada else 9.5
 
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
@@ -145,34 +175,37 @@ class TemplateService:
             'Enunciado',
             parent=styles['Normal'],
             fontName='Helvetica',
-            fontSize=10,
-            leading=14,
-            alignment=TA_JUSTIFY,
+            fontSize=tam_enunciado,
+            leading=leading_enunciado,
+            alignment=TA_LEFT if is_adaptada else TA_JUSTIFY,
             spaceAfter=6
         )
         estilo_opcao = ParagraphStyle(
             'Opcao',
             parent=styles['Normal'],
             fontName='Helvetica',
-            fontSize=9.5,
-            leading=13,
+            fontSize=tam_opcao,
+            leading=tam_opcao + 4,
             leftIndent=14,
-            spaceAfter=3
+            spaceAfter=4 if is_adaptada else 3
         )
 
         elementos = []
-        
+
         largura_util = A4[0] - 3.6 * cm
         data_formatada = avaliacao.data_avaliacao.strftime('%d/%m/%Y')
         valor_formatado = f"{avaliacao.valor:.1f}".replace('.', ',')
 
         cabecalho_dados = [
             [
-                Paragraph(f"AVALIAÇÃO — {avaliacao.tipo}", estilo_instituicao),
+                Paragraph(
+                    f"{titulo_prova}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
+                    estilo_instituicao
+                ),
                 '', ''
             ],
             [
-                Paragraph(f"Modelo: {template.nome}", estilo_subtitulo),
+                Paragraph(f"{subtitulo_modalidade} • Modelo: {template.nome}", estilo_subtitulo),
                 '', ''
             ],
             [
@@ -186,7 +219,7 @@ class TemplateService:
                 Paragraph(f"<b>Valor:</b> {valor_formatado} pts", estilo_celula)
             ],
             [
-                Paragraph("<b>Estudante:</b>  ____________________________________", estilo_celula),
+                Paragraph("<b>Estudante:</b> ____________________________________", estilo_celula),
                 Paragraph("<b>Matrícula:</b> _______________", estilo_celula),
                 Paragraph("<b>Nota:</b> _________", estilo_celula)
             ]
@@ -211,10 +244,18 @@ class TemplateService:
         ]))
         elementos.append(tabela_cabecalho)
         elementos.append(Spacer(1, 0.3 * cm))
+
+        extras_instrucao = []
+        if is_segunda_chamada:
+            extras_instrucao.append("Aplicação vinculada a requerimento deferido de Segunda Chamada.")
+        if is_adaptada:
+            extras_instrucao.append("Instrumento formatado com fonte ampliada e espaçamento adaptado.")
+
         instrucoes_texto = (
             "<b>Instruções:</b> Leia atentamente cada questão antes de responder. "
             "Questões objetivas possuem apenas uma alternativa correta e não permitem rasuras. "
-            "Respostas discursivas devem ser redigidas com caneta esferográfica azul ou preta nos espaços delimitados."
+            "Respostas discursivas devem ser redigidas com caneta esferográfica azul ou preta. "
+            + " ".join(extras_instrucao)
         )
         tabela_instrucoes = Table(
             [[Paragraph(instrucoes_texto, estilo_instrucoes)]],
@@ -230,7 +271,7 @@ class TemplateService:
         ]))
         elementos.append(tabela_instrucoes)
         elementos.append(Spacer(1, 0.5 * cm))
-        
+
         letras = ['A', 'B', 'C', 'D', 'E', 'F']
         for idx, aq in enumerate(avaliacao.questoes, start=1):
             q = aq.questao
@@ -246,17 +287,34 @@ class TemplateService:
             if q.tipo == 'multipla_escolha':
                 for op_idx, op in enumerate(q.opcoes):
                     letra = letras[op_idx] if op_idx < len(letras) else '-'
-                    bloco_questao.append(
-                        Paragraph(f"<b>({letra})</b> {op.texto}", estilo_opcao)
-                    )
+                    if is_gabarito and op.correta:
+                        texto_op = f"<b><font color='#15803d'>({letra}) {op.texto} [CORRETA]</font></b>"
+                    else:
+                        texto_op = f"<b>({letra})</b> {op.texto}"
+                    bloco_questao.append(Paragraph(texto_op, estilo_opcao))
             else:
-                linhas_resposta = [[''] for _ in range(5)]
-                tabela_linhas = Table(linhas_resposta, colWidths=[largura_util], rowHeights=[0.65 * cm] * 5)
-                tabela_linhas.setStyle(TableStyle([
-                    ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
-                ]))
-                bloco_questao.append(Spacer(1, 0.1 * cm))
-                bloco_questao.append(tabela_linhas)
+                if is_gabarito:
+                    bloco_questao.append(
+                        Paragraph(
+                            "<i><font color='#475569'>[Questão discursiva — correção conforme critérios do docente]</font></i>",
+                            estilo_opcao
+                        )
+                    )
+                else:
+                    qtd_linhas = 6 if is_adaptada else 5
+                    altura_linha = 0.75 * cm if is_adaptada else 0.65 * cm
+                    linhas_resposta = [[''] for _ in range(qtd_linhas)]
+                    tabela_linhas = Table(
+                        linhas_resposta,
+                        colWidths=[largura_util],
+                        rowHeights=[altura_linha] * qtd_linhas
+                    )
+                    tabela_linhas.setStyle(TableStyle([
+                        ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
+                    ]))
+                    bloco_questao.append(Spacer(1, 0.1 * cm))
+                    bloco_questao.append(tabela_linhas)
+
             bloco_questao.append(Spacer(1, 0.45 * cm))
             elementos.append(KeepTogether(bloco_questao))
 
@@ -264,7 +322,11 @@ class TemplateService:
             canvas_obj.saveState()
             canvas_obj.setFont('Helvetica', 8)
             canvas_obj.setFillColor(colors.HexColor('#64748b'))
-            canvas_obj.drawString(1.8 * cm, 1.1 * cm, f"{avaliacao.disciplina.nome} • {avaliacao.tipo} ({avaliacao.semestre})")
+            canvas_obj.drawString(
+                1.8 * cm,
+                1.1 * cm,
+                f"{avaliacao.disciplina.nome} • {avaliacao.tipo} ({avaliacao.semestre})"
+            )
             canvas_obj.drawRightString(A4[0] - 1.8 * cm, 1.1 * cm, f"Página {doc_obj.page}")
             canvas_obj.restoreState()
 
