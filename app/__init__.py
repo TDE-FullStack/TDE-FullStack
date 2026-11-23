@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from flask import Flask, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
@@ -91,6 +92,7 @@ def create_app(test_config=None):
         app.config['SQLALCHEMY_DATABASE_URI'] = db_url
         app.config['JWT_SECRET_KEY'] = jwt_secret
 
+    app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(days=7)
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
     # Criação automática de tabelas é conveniência de desenvolvimento. Em
