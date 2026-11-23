@@ -21,7 +21,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
           <p class="text-xs text-slate-500 mt-1">Gerencie questões objetivas e discursivas por disciplina e nível de dificuldade.</p>
         </div>
 
-        <button (click)="abrirModalNovo()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto">
+        <button *ngIf="!authService.isAdmin()" (click)="abrirModalNovo()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto">
           + Nova Questão
         </button>
       </div>
