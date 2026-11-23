@@ -4,6 +4,7 @@ import { RouterModule } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 import { AcademicService } from '../../core/services/academic.service';
+import { QuestionService } from '../../core/services/question.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -29,7 +30,7 @@ import { AcademicService } from '../../core/services/academic.service';
           <a routerLink="/courses" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 shadow-2xs transition">
             Ver Grade Curricular
           </a>
-          <a routerLink="/questions" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs transition">
+          <a *ngIf="user.tipo !== 'admin'" routerLink="/questions" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-xs transition">
             + Nova Questão
           </a>
         </div>
@@ -51,10 +52,13 @@ import { AcademicService } from '../../core/services/academic.service';
               <span class="text-2xl font-bold text-slate-900">{{ totalCursos() }}</span>
               <span class="text-xs text-slate-400">cadastrados</span>
             </div>
-            <div class="mt-3 flex items-center justify-between text-[11px]">
+            <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
               <span class="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
                 {{ user.cursos?.length || 0 }} vinculados a você
               </span>
+            </div>
+            <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
+              Catálogo institucional completo
             </div>
           </div>
         </div>
@@ -73,10 +77,13 @@ import { AcademicService } from '../../core/services/academic.service';
               <span class="text-2xl font-bold text-slate-900">{{ totalDisciplinas() }}</span>
               <span class="text-xs text-slate-400">matérias</span>
             </div>
-            <div class="mt-3 flex items-center justify-between text-[11px]">
+            <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
               <span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">
                 {{ user.disciplinas?.length || 0 }} sob sua docência
               </span>
+            </div>
+            <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
+              Grade curricular ativa
             </div>
           </div>
         </div>
@@ -124,7 +131,7 @@ import { AcademicService } from '../../core/services/academic.service';
         </div>
       </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div *ngIf="user.tipo !== 'admin'" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
           <div class="flex items-center justify-between">
             <div>
@@ -175,6 +182,7 @@ import { AcademicService } from '../../core/services/academic.service';
 export class DashboardComponent implements OnInit {
   public authService = inject(AuthService);
   private academicService = inject(AcademicService);
+  private questionService = inject(QuestionService);
   private http = inject(HttpClient);
 
   totalCursos = signal(0);
@@ -184,8 +192,19 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.academicService.getCursos(1, 1).subscribe({ next: res => this.totalCursos.set(res.total) });
-    this.academicService.getDisciplinas(1, 1).subscribe({ next: res => this.totalDisciplinas.set(res.total) });
-    this.http.get<any>('http://localhost:5001/api/questions?page=1&size=1').subscribe({ next: res => this.totalQuestoes.set(res.total) });
+    this.academicService.getDisciplinas(1, 100).subscribe({
+      next: res => {
+        this.totalDisciplinas.set(res.total);
+        const user = this.authService.getCurrentUser();
+        const ids = user && user.tipo !== 'admin'
+          ? (user.disciplinas || []).map(d => d.id)
+          : res.items.map(d => d.id);
+
+        this.questionService.getQuestoes({ disciplinasIds: ids }).subscribe({
+          next: qRes => this.totalQuestoes.set(qRes.total)
+        });
+      }
+    });
     this.http.get<any>('http://localhost:5001/api/exams?page=1&size=1').subscribe({ next: res => this.totalAvaliacoes.set(res.total) });
   }
 }
