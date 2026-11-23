@@ -1,10 +1,10 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../core/services/auth.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { QuestionService } from '../../core/services/question.service';
+import { EvaluationService } from '../../core/services/evaluation.service';
 
 @Component({
   selector: 'app-dashboard',
@@ -125,7 +125,7 @@ import { QuestionService } from '../../core/services/question.service';
               <span class="text-xs text-slate-400">provas</span>
             </div>
             <div class="mt-3 flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">Prontas para exportação DOCX</span>
+              <span class="text-slate-400">Prontas para exportação PDF</span>
             </div>
           </div>
         </div>
@@ -183,7 +183,7 @@ export class DashboardComponent implements OnInit {
   public authService = inject(AuthService);
   private academicService = inject(AcademicService);
   private questionService = inject(QuestionService);
-  private http = inject(HttpClient);
+  private evaluationService = inject(EvaluationService);
 
   totalCursos = signal(0);
   totalDisciplinas = signal(0);
@@ -205,6 +205,8 @@ export class DashboardComponent implements OnInit {
         });
       }
     });
-    this.http.get<any>('http://localhost:5001/api/exams?page=1&size=1').subscribe({ next: res => this.totalAvaliacoes.set(res.total) });
+    this.evaluationService.getAvaliacoes(1, 1).subscribe({
+      next: res => this.totalAvaliacoes.set(res.total)
+    });
   }
 }
