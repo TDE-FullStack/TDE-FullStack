@@ -10,6 +10,16 @@ export interface CreateUsuarioPayload {
   tipo: 'admin' | 'autor';
 }
 
+export interface UpdateProfilePayload {
+  nome: string;
+  email: string;
+}
+
+export interface ChangePasswordPayload {
+  senha_atual: string;
+  nova_senha: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -30,6 +40,14 @@ export class UserService {
 
   createUser(payload: CreateUsuarioPayload): Observable<Usuario> {
     return this.http.post<Usuario>(this.apiUrl, payload);
+  }
+
+  updateProfile(id: number, payload: UpdateProfilePayload): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.apiUrl}/${id}`, payload);
+  }
+
+  changePassword(id: number, payload: ChangePasswordPayload): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.apiUrl}/${id}/change-password`, payload);
   }
 
   deleteUser(id: number): Observable<void> {

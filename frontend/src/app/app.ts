@@ -72,7 +72,22 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
                       <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                       </svg>
-                      <span>Usuários</span>
+                      <span>Usuários & Docentes</span>
+                    </a>
+                  </nav>
+                </div>
+
+                <div>
+                  <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                    Conta
+                  </p>
+                  <nav class="space-y-1">
+                    <a routerLink="/profile" routerLinkActive="bg-blue-50/80 text-blue-600 font-semibold"
+                      class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                      </svg>
+                      <span>Meu Perfil</span>
                     </a>
                   </nav>
                 </div>
@@ -97,7 +112,7 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
                 <span class="lg:hidden font-bold text-slate-900 mr-2">AvaliaFlow</span>
               </div>
               
-              <div class="flex items-center gap-3">
+              <a routerLink="/profile" class="flex items-center gap-3 px-2.5 py-1.5 rounded-xl hover:bg-slate-100/80 transition">
                 <div class="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold uppercase">
                   {{ user.nome.charAt(0) }}
                 </div>
@@ -107,7 +122,7 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
                     {{ user.tipo === 'admin' ? 'Administrador' : 'Docente / Autor' }}
                   </p>
                 </div>
-              </div>
+              </a>
             </header>
             
             <main class="flex-1 p-6 lg:p-8 max-w-7xl w-full mx-auto">
