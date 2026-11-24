@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { QuestionService } from '../../core/services/question.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -22,7 +23,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
           <p class="text-xs text-slate-500 mt-1">Gerencie questões objetivas e discursivas por disciplina e nível de dificuldade.</p>
         </div>
 
-        <button *ngIf="!authService.isAdmin()" (click)="abrirModalNovo()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto">
+        <button *ngIf="!authService.isAdmin()" (click)="abrirModalNovo()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto disabled:opacity-50 disabled:cursor-not-allowed">
           + Nova Questão
         </button>
       </div>
@@ -55,7 +56,21 @@ import { QuestionModalComponent } from './components/question-modal.component';
         </select>
       </div>
       
-      <div class="space-y-4">
+      <div *ngIf="loadingQuestoes()" class="space-y-4">
+        <div *ngFor="let i of [1, 2, 3]" class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="h-5 w-28 bg-slate-200 rounded-full"></div>
+              <div class="h-5 w-20 bg-slate-100 rounded-full"></div>
+            </div>
+            <div class="h-6 w-16 bg-slate-100 rounded-lg"></div>
+          </div>
+          <div class="h-4 w-3/4 bg-slate-200 rounded"></div>
+          <div class="h-3.5 w-1/2 bg-slate-100 rounded"></div>
+        </div>
+      </div>
+      
+      <div *ngIf="!loadingQuestoes()" class="space-y-4">
         <app-question-card
           *ngFor="let q of questoes()"
           [questao]="q"
@@ -90,6 +105,9 @@ export class QuestionsComponent implements OnInit {
   questoes = signal<Questao[]>([]);
   disciplinas = signal<Disciplina[]>([]);
 
+  loadingQuestoes = signal(true);
+  submitting = signal(false);
+
   filtroBusca = '';
   filtroDisciplinaId: number | null = null;
   filtroTipo = '';
@@ -100,6 +118,7 @@ export class QuestionsComponent implements OnInit {
   questaoForm: Partial<Questao> = this.criarFormVazio();
 
   ngOnInit(): void {
+    this.loadingQuestoes.set(true);
     this.academicService.getDisciplinas(1, 100).subscribe({
       next: res => {
         const user = this.authService.getCurrentUser();
@@ -111,21 +130,27 @@ export class QuestionsComponent implements OnInit {
         }
         this.carregarQuestoes();
       },
-      error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
+      error: err => {
+        this.loadingQuestoes.set(false);
+        this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.');
+      }
     });
   }
 
   carregarQuestoes(): void {
+    this.loadingQuestoes.set(true);
     this.questionService.getQuestoes({
       disciplina_id: this.filtroDisciplinaId,
       disciplinasIds: this.disciplinas().map(d => d.id),
       tipo: this.filtroTipo,
       dificuldade: this.filtroDificuldade,
       search: this.filtroBusca
-    }).subscribe({
-      next: res => this.questoes.set(res.items),
-      error: err => this.ui.error('Erro ao carregar questões', err.error?.error || 'Não foi possível buscar as questões.')
-    });
+    })
+      .pipe(finalize(() => this.loadingQuestoes.set(false)))
+      .subscribe({
+        next: res => this.questoes.set(res.items),
+        error: err => this.ui.error('Erro ao carregar questões', err.error?.error || 'Não foi possível buscar as questões.')
+      });
   }
 
   getDisciplinaNome(disciplinaId: number): string {
@@ -182,7 +207,8 @@ export class QuestionsComponent implements OnInit {
   }
 
   salvarQuestao(): void {
-    if (!this.questaoForm.descricao?.trim() || !this.questaoForm.disciplina_id) return;
+    if (!this.questaoForm.descricao?.trim() || !this.questaoForm.disciplina_id || this.submitting()) return;
+    this.submitting.set(true);
 
     const payload: Partial<Questao> = {
       disciplina_id: Number(this.questaoForm.disciplina_id),
@@ -202,22 +228,27 @@ export class QuestionsComponent implements OnInit {
       ? this.questionService.updateQuestao(id, payload)
       : this.questionService.createQuestao(payload);
 
-    req$.subscribe({
-      next: () => {
-        this.fecharModal();
-        this.carregarQuestoes();
-        this.ui.success(id ? 'Questão atualizada' : 'Questão cadastrada', 'O banco de questões foi atualizado.');
-      },
-      error: err => this.ui.error('Erro ao salvar questão', err.error?.error || 'Verifique os dados informados.')
-    });
+    req$
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.modalOpen.set(false);
+          this.editingId.set(null);
+          this.carregarQuestoes();
+          this.ui.success(id ? 'Questão atualizada' : 'Questão cadastrada', 'O banco de questões foi atualizado.');
+        },
+        error: err => this.ui.error('Erro ao salvar questão', err.error?.error || 'Verifique os dados informados.')
+      });
   }
 
   fecharModal(): void {
+    if (this.submitting()) return;
     this.modalOpen.set(false);
     this.editingId.set(null);
   }
 
   async excluirQuestao(id: number): Promise<void> {
+    if (this.submitting()) return;
     const confirmado = await this.ui.confirm({
       title: 'Excluir questão?',
       message: 'Esta ação removerá permanentemente a questão do repositório.',
@@ -226,12 +257,15 @@ export class QuestionsComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.questionService.deleteQuestao(id).subscribe({
-      next: () => {
-        this.carregarQuestoes();
-        this.ui.success('Questão excluída');
-      },
-      error: err => this.ui.error('Erro ao excluir questão', err.error?.error || 'Não foi possível remover a questão.')
-    });
+    this.submitting.set(true);
+    this.questionService.deleteQuestao(id)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.carregarQuestoes();
+          this.ui.success('Questão excluída');
+        },
+        error: err => this.ui.error('Erro ao excluir questão', err.error?.error || 'Não foi possível remover a questão.')
+      });
   }
 }
