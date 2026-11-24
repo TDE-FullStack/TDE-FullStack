@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
+import { finalize } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { QuestionService } from '../../core/services/question.service';
@@ -37,7 +38,6 @@ import { EvaluationService } from '../../core/services/evaluation.service';
       </div>
       
       <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
-        
         <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-4">
           <div class="flex items-center justify-between">
             <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Cursos Ativos</span>
@@ -48,18 +48,20 @@ import { EvaluationService } from '../../core/services/evaluation.service';
             </span>
           </div>
           <div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-bold text-slate-900">{{ totalCursos() }}</span>
-              <span class="text-xs text-slate-400">cadastrados</span>
-            </div>
-            <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
-              <span class="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
-                {{ user.cursos?.length || 0 }} vinculados a você
-              </span>
-            </div>
-            <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
-              Catálogo institucional completo
-            </div>
+            <ng-container *ngIf="!loadingCursos(); else skeletonKpi">
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-slate-900">{{ totalCursos() }}</span>
+                <span class="text-xs text-slate-400">cadastrados</span>
+              </div>
+              <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
+                <span class="bg-blue-50 text-blue-700 font-semibold px-2 py-0.5 rounded-full">
+                  {{ user.cursos?.length || 0 }} vinculados a você
+                </span>
+              </div>
+              <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
+                Catálogo institucional completo
+              </div>
+            </ng-container>
           </div>
         </div>
 
@@ -73,18 +75,20 @@ import { EvaluationService } from '../../core/services/evaluation.service';
             </span>
           </div>
           <div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-bold text-slate-900">{{ totalDisciplinas() }}</span>
-              <span class="text-xs text-slate-400">matérias</span>
-            </div>
-            <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
-              <span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">
-                {{ user.disciplinas?.length || 0 }} sob sua docência
-              </span>
-            </div>
-            <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
-              Grade curricular ativa
-            </div>
+            <ng-container *ngIf="!loadingDisciplinas(); else skeletonKpi">
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-slate-900">{{ totalDisciplinas() }}</span>
+                <span class="text-xs text-slate-400">matérias</span>
+              </div>
+              <div *ngIf="user.tipo !== 'admin'" class="mt-3 flex items-center justify-between text-[11px]">
+                <span class="bg-indigo-50 text-indigo-700 font-semibold px-2 py-0.5 rounded-full">
+                  {{ user.disciplinas?.length || 0 }} sob sua docência
+                </span>
+              </div>
+              <div *ngIf="user.tipo === 'admin'" class="mt-3 text-[11px] text-slate-400">
+                Grade curricular ativa
+              </div>
+            </ng-container>
           </div>
         </div>
 
@@ -98,15 +102,17 @@ import { EvaluationService } from '../../core/services/evaluation.service';
             </span>
           </div>
           <div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-bold text-slate-900">{{ totalQuestoes() }}</span>
-              <span class="text-xs text-slate-400">itens</span>
-            </div>
-            <div class="mt-3 flex items-center justify-between text-[11px]">
-              <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">
-                Disponíveis para provas
-              </span>
-            </div>
+            <ng-container *ngIf="!loadingQuestoes(); else skeletonKpi">
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-slate-900">{{ totalQuestoes() }}</span>
+                <span class="text-xs text-slate-400">itens</span>
+              </div>
+              <div class="mt-3 flex items-center justify-between text-[11px]">
+                <span class="bg-emerald-50 text-emerald-700 font-semibold px-2 py-0.5 rounded-full">
+                  Disponíveis para provas
+                </span>
+              </div>
+            </ng-container>
           </div>
         </div>
 
@@ -120,16 +126,28 @@ import { EvaluationService } from '../../core/services/evaluation.service';
             </span>
           </div>
           <div>
-            <div class="flex items-baseline gap-2">
-              <span class="text-2xl font-bold text-slate-900">{{ totalAvaliacoes() }}</span>
-              <span class="text-xs text-slate-400">provas</span>
-            </div>
-            <div class="mt-3 flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">Prontas para exportação PDF</span>
-            </div>
+            <ng-container *ngIf="!loadingAvaliacoes(); else skeletonKpi">
+              <div class="flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-slate-900">{{ totalAvaliacoes() }}</span>
+                <span class="text-xs text-slate-400">provas</span>
+              </div>
+              <div class="mt-3 flex items-center justify-between text-[11px]">
+                <span class="text-slate-400">Prontas para exportação PDF</span>
+              </div>
+            </ng-container>
           </div>
         </div>
       </div>
+
+      <ng-template #skeletonKpi>
+        <div class="animate-pulse space-y-3">
+          <div class="flex items-baseline gap-2">
+            <div class="h-7 w-12 bg-slate-200 rounded-lg"></div>
+            <div class="h-3.5 w-16 bg-slate-100 rounded"></div>
+          </div>
+          <div class="h-5 w-32 bg-slate-100 rounded-full"></div>
+        </div>
+      </ng-template>
 
       <div *ngIf="user.tipo !== 'admin'" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs space-y-4">
@@ -190,23 +208,39 @@ export class DashboardComponent implements OnInit {
   totalQuestoes = signal(0);
   totalAvaliacoes = signal(0);
 
-  ngOnInit(): void {
-    this.academicService.getCursos(1, 1).subscribe({ next: res => this.totalCursos.set(res.total) });
-    this.academicService.getDisciplinas(1, 100).subscribe({
-      next: res => {
-        this.totalDisciplinas.set(res.total);
-        const user = this.authService.getCurrentUser();
-        const ids = user && user.tipo !== 'admin'
-          ? (user.disciplinas || []).map(d => d.id)
-          : res.items.map(d => d.id);
+  loadingCursos = signal(true);
+  loadingDisciplinas = signal(true);
+  loadingQuestoes = signal(true);
+  loadingAvaliacoes = signal(true);
 
-        this.questionService.getQuestoes({ disciplinasIds: ids }).subscribe({
-          next: qRes => this.totalQuestoes.set(qRes.total)
-        });
-      }
-    });
-    this.evaluationService.getAvaliacoes(1, 1).subscribe({
-      next: res => this.totalAvaliacoes.set(res.total)
-    });
+  ngOnInit(): void {
+    this.academicService.getCursos(1, 1)
+      .pipe(finalize(() => this.loadingCursos.set(false)))
+      .subscribe({ next: res => this.totalCursos.set(res.total) });
+
+    this.academicService.getDisciplinas(1, 100)
+      .pipe(finalize(() => this.loadingDisciplinas.set(false)))
+      .subscribe({
+        next: res => {
+          this.totalDisciplinas.set(res.total);
+          const user = this.authService.getCurrentUser();
+          const ids = user && user.tipo !== 'admin'
+            ? (user.disciplinas || []).map(d => d.id)
+            : res.items.map(d => d.id);
+
+          this.questionService.getQuestoes({ disciplinasIds: ids })
+            .pipe(finalize(() => this.loadingQuestoes.set(false)))
+            .subscribe({
+              next: qRes => this.totalQuestoes.set(qRes.total)
+            });
+        },
+        error: () => this.loadingQuestoes.set(false)
+      });
+
+    this.evaluationService.getAvaliacoes(1, 1)
+      .pipe(finalize(() => this.loadingAvaliacoes.set(false)))
+      .subscribe({
+        next: res => this.totalAvaliacoes.set(res.total)
+      });
   }
 }
