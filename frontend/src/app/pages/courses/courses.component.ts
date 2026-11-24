@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { finalize } from 'rxjs';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
 import { UiFeedbackService } from '../../core/services/ui-feedback.service';
@@ -27,40 +28,63 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
         </div>
 
         <div *ngIf="authService.isAdmin()" class="flex items-center gap-2.5">
-          <button (click)="abrirDrawerCurso()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer">
+          <button (click)="abrirDrawerCurso()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             + Novo Curso
           </button>
-          <button (click)="abrirDrawerDisciplina()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer">
+          <button (click)="abrirDrawerDisciplina()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             + Nova Disciplina
           </button>
         </div>
       </div>
-      
+
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-4">
-          <app-course-sidebar
-            [cursos]="cursos()"
-            [disciplinas]="disciplinas()"
-            [selectedCursoId]="selectedCursoId()"
-            [isAdmin]="authService.isAdmin()"
-            (selectCurso)="selectedCursoId.set($event)"
-            (editCurso)="editarCurso($event)"
-            (deleteCurso)="excluirCurso($event)"
-          />
+          <ng-container *ngIf="!loadingCursos(); else skeletonSidebar">
+            <app-course-sidebar
+              [cursos]="cursos()"
+              [disciplinas]="disciplinas()"
+              [selectedCursoId]="selectedCursoId()"
+              [isAdmin]="authService.isAdmin()"
+              (selectCurso)="selectedCursoId.set($event)"
+              (editCurso)="editarCurso($event)"
+              (deleteCurso)="excluirCurso($event)"
+            />
+          </ng-container>
+
+          <ng-template #skeletonSidebar>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 animate-pulse">
+              <div class="h-4 w-24 bg-slate-200 rounded mb-4"></div>
+              <div *ngFor="let i of [1, 2, 3, 4]" class="h-11 bg-slate-100 rounded-xl"></div>
+            </div>
+          </ng-template>
         </div>
 
         <div class="lg:col-span-8">
-          <app-discipline-table
-            [titulo]="cursoSelecionadoNome()"
-            [disciplinas]="disciplinasFiltradas()"
-            [cursos]="cursos()"
-            [mostrarColunaCurso]="selectedCursoId() === null"
-            [busca]="buscaDisciplina()"
-            [isAdmin]="authService.isAdmin()"
-            (buscaChange)="buscaDisciplina.set($event)"
-            (editDisciplina)="editarDisciplina($event)"
-            (deleteDisciplina)="excluirDisciplina($event)"
-          />
+          <ng-container *ngIf="!loadingDisciplinas(); else skeletonTable">
+            <app-discipline-table
+              [titulo]="cursoSelecionadoNome()"
+              [disciplinas]="disciplinasFiltradas()"
+              [cursos]="cursos()"
+              [mostrarColunaCurso]="selectedCursoId() === null"
+              [busca]="buscaDisciplina()"
+              [isAdmin]="authService.isAdmin()"
+              (buscaChange)="buscaDisciplina.set($event)"
+              (editDisciplina)="editarDisciplina($event)"
+              (deleteDisciplina)="excluirDisciplina($event)"
+            />
+          </ng-container>
+
+          <ng-template #skeletonTable>
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 animate-pulse">
+              <div class="flex items-center justify-between">
+                <div class="h-5 w-44 bg-slate-200 rounded"></div>
+                <div class="h-8 w-52 bg-slate-100 rounded-xl"></div>
+              </div>
+              <div class="space-y-2.5 pt-2">
+                <div *ngFor="let i of [1, 2, 3, 4, 5]" class="h-12 bg-slate-100 rounded-xl"></div>
+              </div>
+            </div>
+          </ng-template>
         </div>
       </div>
     </div>
@@ -84,6 +108,10 @@ export class CoursesComponent implements OnInit {
 
   cursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
+
+  loadingCursos = signal(true);
+  loadingDisciplinas = signal(true);
+  submitting = signal(false);
 
   selectedCursoId = signal<number | null>(null);
   buscaDisciplina = signal<string>('');
@@ -115,18 +143,26 @@ export class CoursesComponent implements OnInit {
   }
 
   carregarDados(): void {
-    this.academicService.getCursos().subscribe({
-      next: res => this.cursos.set(res.items),
-      error: err => this.ui.error('Erro ao carregar cursos', err.error?.error || 'Não foi possível buscar os cursos.')
-    });
+    this.loadingCursos.set(true);
+    this.loadingDisciplinas.set(true);
 
-    this.academicService.getDisciplinas().subscribe({
-      next: res => this.disciplinas.set(res.items),
-      error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
-    });
+    this.academicService.getCursos()
+      .pipe(finalize(() => this.loadingCursos.set(false)))
+      .subscribe({
+        next: res => this.cursos.set(res.items),
+        error: err => this.ui.error('Erro ao carregar cursos', err.error?.error || 'Não foi possível buscar os cursos.')
+      });
+
+    this.academicService.getDisciplinas()
+      .pipe(finalize(() => this.loadingDisciplinas.set(false)))
+      .subscribe({
+        next: res => this.disciplinas.set(res.items),
+        error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
+      });
   }
 
   fecharDrawer(): void {
+    if (this.submitting()) return;
     this.drawerMode.set('none');
     this.editingId.set(null);
   }
@@ -144,23 +180,29 @@ export class CoursesComponent implements OnInit {
   }
 
   salvarCurso(): void {
-    if (!this.cursoForm.nome?.trim()) return;
+    if (!this.cursoForm.nome?.trim() || this.submitting()) return;
+    this.submitting.set(true);
+
     const id = this.editingId();
     const req$ = id
       ? this.academicService.updateCurso(id, this.cursoForm)
       : this.academicService.createCurso(this.cursoForm);
 
-    req$.subscribe({
-      next: () => {
-        this.fecharDrawer();
-        this.carregarDados();
-        this.ui.success(id ? 'Curso atualizado' : 'Curso cadastrado', 'A estrutura acadêmica foi atualizada.');
-      },
-      error: err => this.ui.error('Erro ao salvar curso', err.error?.error || 'Verifique os dados informados.')
-    });
+    req$
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.drawerMode.set('none');
+          this.editingId.set(null);
+          this.carregarDados();
+          this.ui.success(id ? 'Curso atualizado' : 'Curso cadastrado', 'A estrutura acadêmica foi atualizada.');
+        },
+        error: err => this.ui.error('Erro ao salvar curso', err.error?.error || 'Verifique os dados informados.')
+      });
   }
 
   async excluirCurso(id: number): Promise<void> {
+    if (this.submitting()) return;
     const confirmado = await this.ui.confirm({
       title: 'Excluir curso?',
       message: 'Esta ação removerá o curso selecionado do catálogo acadêmico.',
@@ -169,16 +211,19 @@ export class CoursesComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.academicService.deleteCurso(id).subscribe({
-      next: () => {
-        if (this.selectedCursoId() === id) this.selectedCursoId.set(null);
-        this.carregarDados();
-        this.ui.success('Curso excluído');
-      },
-      error: err => this.ui.error('Erro ao excluir curso', err.error?.error || 'Não foi possível remover o curso.')
-    });
+    this.submitting.set(true);
+    this.academicService.deleteCurso(id)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          if (this.selectedCursoId() === id) this.selectedCursoId.set(null);
+          this.carregarDados();
+          this.ui.success('Curso excluído');
+        },
+        error: err => this.ui.error('Erro ao excluir curso', err.error?.error || 'Não foi possível remover o curso.')
+      });
   }
-  
+
   abrirDrawerDisciplina(): void {
     this.editingId.set(null);
     this.discForm = {
@@ -198,23 +243,29 @@ export class CoursesComponent implements OnInit {
   }
 
   salvarDisciplina(): void {
-    if (!this.discForm.nome?.trim() || !this.discForm.curso_id) return;
+    if (!this.discForm.nome?.trim() || !this.discForm.curso_id || this.submitting()) return;
+    this.submitting.set(true);
+
     const id = this.editingId();
     const req$ = id
       ? this.academicService.updateDisciplina(id, this.discForm)
       : this.academicService.createDisciplina(this.discForm);
 
-    req$.subscribe({
-      next: () => {
-        this.fecharDrawer();
-        this.carregarDados();
-        this.ui.success(id ? 'Disciplina atualizada' : 'Disciplina cadastrada', 'A grade curricular foi atualizada.');
-      },
-      error: err => this.ui.error('Erro ao salvar disciplina', err.error?.error || 'Verifique os dados informados.')
-    });
+    req$
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.drawerMode.set('none');
+          this.editingId.set(null);
+          this.carregarDados();
+          this.ui.success(id ? 'Disciplina atualizada' : 'Disciplina cadastrada', 'A grade curricular foi atualizada.');
+        },
+        error: err => this.ui.error('Erro ao salvar disciplina', err.error?.error || 'Verifique os dados informados.')
+      });
   }
 
   async excluirDisciplina(id: number): Promise<void> {
+    if (this.submitting()) return;
     const confirmado = await this.ui.confirm({
       title: 'Excluir disciplina?',
       message: 'Esta ação removerá a disciplina da grade do curso.',
@@ -223,12 +274,15 @@ export class CoursesComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.academicService.deleteDisciplina(id).subscribe({
-      next: () => {
-        this.carregarDados();
-        this.ui.success('Disciplina excluída');
-      },
-      error: err => this.ui.error('Erro ao excluir disciplina', err.error?.error || 'Não foi possível remover a disciplina.')
-    });
+    this.submitting.set(true);
+    this.academicService.deleteDisciplina(id)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.carregarDados();
+          this.ui.success('Disciplina excluída');
+        },
+        error: err => this.ui.error('Erro ao excluir disciplina', err.error?.error || 'Não foi possível remover a disciplina.')
+      });
   }
 }
