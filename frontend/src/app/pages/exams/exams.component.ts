@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { EvaluationService, Avaliacao, TemplateAvaliacao } from '../../core/services/evaluation.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -27,7 +28,7 @@ import { ExamModalComponent } from './components/exam-modal.component';
             {{ mostrarTemplates() ? 'Ocultar Templates' : 'Gerenciar Templates (' + templates().length + ')' }}
           </button>
 
-          <button *ngIf="!authService.isAdmin()" (click)="modalOpen.set(true)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer">
+          <button *ngIf="!authService.isAdmin()" (click)="modalOpen.set(true)" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
             + Nova Avaliação
           </button>
         </div>
@@ -42,8 +43,8 @@ import { ExamModalComponent } from './components/exam-modal.component';
           <form (ngSubmit)="criarTemplate()" class="flex flex-wrap items-center gap-2">
             <input type="text" [(ngModel)]="novoTemplateNome" name="tplNome" required placeholder="Nome (ex: Prova Oficial)" class="px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600" />
             <input type="text" [(ngModel)]="novoTemplateArquivo" name="tplArquivo" required placeholder="Slug arquivo (ex: oficial_v2)" class="px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600" />
-            <button type="submit" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer">
-              + Adicionar
+            <button type="submit" [disabled]="submitting()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              {{ submitting() ? 'Salvando...' : '+ Adicionar' }}
             </button>
           </form>
         </div>
@@ -52,7 +53,9 @@ import { ExamModalComponent } from './components/exam-modal.component';
           <div *ngFor="let t of templates()" class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs">
             <span class="font-semibold text-slate-700">{{ t.nome }}</span>
             <span class="text-slate-400 font-mono">({{ t.nome_arquivo }})</span>
-            <button (click)="excluirTemplate(t.id)" class="text-rose-500 hover:text-rose-700 font-bold ml-1 cursor-pointer">✕</button>
+            <button (click)="excluirTemplate(t.id)" [disabled]="submitting()" class="text-rose-500 hover:text-rose-700 font-bold ml-1 cursor-pointer disabled:opacity-40">
+              ✕
+            </button>
           </div>
         </div>
       </div>
@@ -62,10 +65,26 @@ import { ExamModalComponent } from './components/exam-modal.component';
           <option [ngValue]="null">Todas as disciplinas</option>
           <option *ngFor="let d of disciplinasPermitidas()" [ngValue]="d.id">{{ d.nome }}</option>
         </select>
-        <span class="text-xs text-slate-400">{{ avaliacoes().length }} avaliação(ões) encontrada(s)</span>
+        <span class="text-xs text-slate-400">
+          {{ loadingAvaliacoes() ? 'Carregando avaliações...' : avaliacoes().length + ' avaliação(ões) encontrada(s)' }}
+        </span>
       </div>
       
-      <div class="space-y-4">
+      <div *ngIf="loadingAvaliacoes()" class="space-y-4">
+        <div *ngFor="let i of [1, 2, 3]" class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
+          <div class="flex items-center justify-between">
+            <div class="h-4 w-48 bg-slate-200 rounded"></div>
+            <div class="h-6 w-24 bg-slate-100 rounded-full"></div>
+          </div>
+          <div class="h-3.5 w-72 bg-slate-100 rounded"></div>
+          <div class="flex items-center justify-between pt-2">
+            <div class="h-3 w-36 bg-slate-100 rounded"></div>
+            <div class="h-8 w-28 bg-slate-200 rounded-xl"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div *ngIf="!loadingAvaliacoes()" class="space-y-4">
         <app-exam-card
           *ngFor="let av of avaliacoes()"
           [avaliacao]="av"
@@ -97,6 +116,9 @@ export class ExamsComponent implements OnInit {
   cursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
   templates = signal<TemplateAvaliacao[]>([]);
+
+  loadingAvaliacoes = signal(true);
+  submitting = signal(false);
 
   filtroDisciplinaId: number | null = null;
   modalOpen = signal(false);
@@ -133,10 +155,13 @@ export class ExamsComponent implements OnInit {
   }
 
   carregarAvaliacoes(): void {
-    this.evaluationService.getAvaliacoes(1, 50, this.filtroDisciplinaId).subscribe({
-      next: res => this.avaliacoes.set(res.items),
-      error: err => this.ui.error('Erro ao carregar avaliações', err.error?.error || 'Não foi possível buscar as avaliações.')
-    });
+    this.loadingAvaliacoes.set(true);
+    this.evaluationService.getAvaliacoes(1, 50, this.filtroDisciplinaId)
+      .pipe(finalize(() => this.loadingAvaliacoes.set(false)))
+      .subscribe({
+        next: res => this.avaliacoes.set(res.items),
+        error: err => this.ui.error('Erro ao carregar avaliações', err.error?.error || 'Não foi possível buscar as avaliações.')
+      });
   }
 
   getCursoNome(id: number): string {
@@ -154,17 +179,23 @@ export class ExamsComponent implements OnInit {
   }
 
   salvarAvaliacao(payload: Partial<Avaliacao>): void {
-    this.evaluationService.createAvaliacao(payload).subscribe({
-      next: () => {
-        this.modalOpen.set(false);
-        this.carregarAvaliacoes();
-        this.ui.success('Avaliação criada', 'A prova foi montada e já está disponível para exportação em PDF.');
-      },
-      error: err => this.ui.error('Erro ao criar avaliação', err.error?.error || 'Verifique os dados informados.')
-    });
+    if (this.submitting()) return;
+    this.submitting.set(true);
+
+    this.evaluationService.createAvaliacao(payload)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.modalOpen.set(false);
+          this.carregarAvaliacoes();
+          this.ui.success('Avaliação criada', 'A prova foi montada e já está disponível para exportação em PDF.');
+        },
+        error: err => this.ui.error('Erro ao criar avaliação', err.error?.error || 'Verifique os dados informados.')
+      });
   }
 
   async excluirAvaliacao(id: number): Promise<void> {
+    if (this.submitting()) return;
     const confirmado = await this.ui.confirm({
       title: 'Excluir avaliação?',
       message: 'Esta ação removerá permanentemente a avaliação e o vínculo com suas questões.',
@@ -173,47 +204,60 @@ export class ExamsComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.evaluationService.deleteAvaliacao(id).subscribe({
-      next: () => {
-        this.carregarAvaliacoes();
-        this.ui.success('Avaliação excluída');
-      },
-      error: err => this.ui.error('Erro ao excluir avaliação', err.error?.error || 'Não foi possível remover a avaliação.')
-    });
+    this.submitting.set(true);
+    this.evaluationService.deleteAvaliacao(id)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.carregarAvaliacoes();
+          this.ui.success('Avaliação excluída');
+        },
+        error: err => this.ui.error('Erro ao excluir avaliação', err.error?.error || 'Não foi possível remover a avaliação.')
+      });
   }
 
   baixarPdf(event: { avaliacaoId: number; templateId: number }): void {
-    this.evaluationService.gerarPdf(event.avaliacaoId, event.templateId).subscribe({
-      next: blob => {
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `avaliacao_${event.avaliacaoId}.pdf`;
-        a.click();
-        window.URL.revokeObjectURL(url);
-        this.ui.success('PDF gerado com sucesso', 'O download da prova foi iniciado.');
-      },
-      error: () => this.ui.error('Erro ao gerar PDF', 'Não foi possível exportar a avaliação selecionada.')
-    });
+    if (this.submitting()) return;
+    this.submitting.set(true);
+
+    this.evaluationService.gerarPdf(event.avaliacaoId, event.templateId)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: blob => {
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `avaliacao_${event.avaliacaoId}.pdf`;
+          a.click();
+          window.URL.revokeObjectURL(url);
+          this.ui.success('PDF gerado com sucesso', 'O download da prova foi iniciado.');
+        },
+        error: () => this.ui.error('Erro ao gerar PDF', 'Não foi possível exportar a avaliação selecionada.')
+      });
   }
 
   criarTemplate(): void {
-    if (!this.novoTemplateNome.trim() || !this.novoTemplateArquivo.trim()) return;
+    if (!this.novoTemplateNome.trim() || !this.novoTemplateArquivo.trim() || this.submitting()) return;
+    this.submitting.set(true);
+
     this.evaluationService.createTemplate({
       nome: this.novoTemplateNome,
       nome_arquivo: this.novoTemplateArquivo
-    }).subscribe({
-      next: () => {
-        this.novoTemplateNome = '';
-        this.novoTemplateArquivo = '';
-        this.carregarTemplates();
-        this.ui.success('Template adicionado');
-      },
-      error: err => this.ui.error('Erro ao criar template', err.error?.error || 'Não foi possível adicionar o template.')
-    });
+    })
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.novoTemplateNome = '';
+          this.novoTemplateArquivo = '';
+          this.carregarTemplates();
+          this.ui.success('Template adicionado');
+        },
+        error: err => this.ui.error('Erro ao criar template', err.error?.error || 'Não foi possível adicionar o template.')
+      });
   }
 
   async excluirTemplate(id: number): Promise<void> {
+    if (this.submitting()) return;
     const confirmado = await this.ui.confirm({
       title: 'Remover template?',
       message: 'Este modelo deixará de aparecer nas opções de exportação em PDF.',
@@ -222,12 +266,15 @@ export class ExamsComponent implements OnInit {
     });
     if (!confirmado) return;
 
-    this.evaluationService.deleteTemplate(id).subscribe({
-      next: () => {
-        this.carregarTemplates();
-        this.ui.info('Template removido');
-      },
-      error: err => this.ui.error('Erro ao remover template', err.error?.error || 'Não foi possível remover o template.')
-    });
+    this.submitting.set(true);
+    this.evaluationService.deleteTemplate(id)
+      .pipe(finalize(() => this.submitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.carregarTemplates();
+          this.ui.info('Template removido');
+        },
+        error: err => this.ui.error('Erro ao remover template', err.error?.error || 'Não foi possível remover o template.')
+      });
   }
 }
