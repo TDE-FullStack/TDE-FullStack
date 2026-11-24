@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { EvaluationService, Avaliacao, TemplateAvaliacao } from '../../core/services/evaluation.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
+import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { Curso, Disciplina } from '../../models/api.models';
 import { ExamCardComponent } from './components/exam-card.component';
 import { ExamModalComponent } from './components/exam-modal.component';
@@ -64,11 +65,6 @@ import { ExamModalComponent } from './components/exam-modal.component';
         <span class="text-xs text-slate-400">{{ avaliacoes().length }} avaliação(ões) encontrada(s)</span>
       </div>
       
-      <div *ngIf="errorMessage()" class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs flex items-center justify-between">
-        <span>{{ errorMessage() }}</span>
-        <button (click)="errorMessage.set('')" class="font-bold hover:underline cursor-pointer">Fechar</button>
-      </div>
-      
       <div class="space-y-4">
         <app-exam-card
           *ngFor="let av of avaliacoes()"
@@ -94,13 +90,13 @@ import { ExamModalComponent } from './components/exam-modal.component';
 export class ExamsComponent implements OnInit {
   private evaluationService = inject(EvaluationService);
   private academicService = inject(AcademicService);
+  private ui = inject(UiFeedbackService);
   public authService = inject(AuthService);
 
   avaliacoes = signal<Avaliacao[]>([]);
   cursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
   templates = signal<TemplateAvaliacao[]>([]);
-  errorMessage = signal<string>('');
 
   filtroDisciplinaId: number | null = null;
   modalOpen = signal(false);
@@ -139,7 +135,7 @@ export class ExamsComponent implements OnInit {
   carregarAvaliacoes(): void {
     this.evaluationService.getAvaliacoes(1, 50, this.filtroDisciplinaId).subscribe({
       next: res => this.avaliacoes.set(res.items),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao carregar avaliações.')
+      error: err => this.ui.error('Erro ao carregar avaliações', err.error?.error || 'Não foi possível buscar as avaliações.')
     });
   }
 
@@ -162,16 +158,27 @@ export class ExamsComponent implements OnInit {
       next: () => {
         this.modalOpen.set(false);
         this.carregarAvaliacoes();
+        this.ui.success('Avaliação criada', 'A prova foi montada e já está disponível para exportação em PDF.');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao criar avaliação.')
+      error: err => this.ui.error('Erro ao criar avaliação', err.error?.error || 'Verifique os dados informados.')
     });
   }
 
-  excluirAvaliacao(id: number): void {
-    if (!confirm('Deseja realmente excluir esta avaliação?')) return;
+  async excluirAvaliacao(id: number): Promise<void> {
+    const confirmado = await this.ui.confirm({
+      title: 'Excluir avaliação?',
+      message: 'Esta ação removerá permanentemente a avaliação e o vínculo com suas questões.',
+      confirmText: 'Sim, excluir',
+      danger: true
+    });
+    if (!confirmado) return;
+
     this.evaluationService.deleteAvaliacao(id).subscribe({
-      next: () => this.carregarAvaliacoes(),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao excluir avaliação.')
+      next: () => {
+        this.carregarAvaliacoes();
+        this.ui.success('Avaliação excluída');
+      },
+      error: err => this.ui.error('Erro ao excluir avaliação', err.error?.error || 'Não foi possível remover a avaliação.')
     });
   }
 
@@ -184,8 +191,9 @@ export class ExamsComponent implements OnInit {
         a.download = `avaliacao_${event.avaliacaoId}.pdf`;
         a.click();
         window.URL.revokeObjectURL(url);
+        this.ui.success('PDF gerado com sucesso', 'O download da prova foi iniciado.');
       },
-      error: () => this.errorMessage.set('Erro ao gerar o PDF da avaliação.')
+      error: () => this.ui.error('Erro ao gerar PDF', 'Não foi possível exportar a avaliação selecionada.')
     });
   }
 
@@ -199,16 +207,27 @@ export class ExamsComponent implements OnInit {
         this.novoTemplateNome = '';
         this.novoTemplateArquivo = '';
         this.carregarTemplates();
+        this.ui.success('Template adicionado');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao criar template.')
+      error: err => this.ui.error('Erro ao criar template', err.error?.error || 'Não foi possível adicionar o template.')
     });
   }
 
-  excluirTemplate(id: number): void {
-    if (!confirm('Remover este template?')) return;
+  async excluirTemplate(id: number): Promise<void> {
+    const confirmado = await this.ui.confirm({
+      title: 'Remover template?',
+      message: 'Este modelo deixará de aparecer nas opções de exportação em PDF.',
+      confirmText: 'Remover',
+      danger: true
+    });
+    if (!confirmado) return;
+
     this.evaluationService.deleteTemplate(id).subscribe({
-      next: () => this.carregarTemplates(),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao remover template.')
+      next: () => {
+        this.carregarTemplates();
+        this.ui.info('Template removido');
+      },
+      error: err => this.ui.error('Erro ao remover template', err.error?.error || 'Não foi possível remover o template.')
     });
   }
 }
