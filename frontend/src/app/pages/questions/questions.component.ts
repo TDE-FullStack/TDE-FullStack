@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { QuestionService } from '../../core/services/question.service';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
+import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { Disciplina, Questao } from '../../models/api.models';
 import { QuestionCardComponent } from './components/question-card.component';
 import { QuestionModalComponent } from './components/question-modal.component';
@@ -54,11 +55,6 @@ import { QuestionModalComponent } from './components/question-modal.component';
         </select>
       </div>
       
-      <div *ngIf="errorMessage()" class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs flex items-center justify-between">
-        <span>{{ errorMessage() }}</span>
-        <button (click)="errorMessage.set('')" class="font-bold hover:underline cursor-pointer">Fechar</button>
-      </div>
-      
       <div class="space-y-4">
         <app-question-card
           *ngFor="let q of questoes()"
@@ -88,11 +84,11 @@ import { QuestionModalComponent } from './components/question-modal.component';
 export class QuestionsComponent implements OnInit {
   private questionService = inject(QuestionService);
   private academicService = inject(AcademicService);
+  private ui = inject(UiFeedbackService);
   public authService = inject(AuthService);
 
   questoes = signal<Questao[]>([]);
   disciplinas = signal<Disciplina[]>([]);
-  errorMessage = signal<string>('');
 
   filtroBusca = '';
   filtroDisciplinaId: number | null = null;
@@ -115,7 +111,7 @@ export class QuestionsComponent implements OnInit {
         }
         this.carregarQuestoes();
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao carregar disciplinas.')
+      error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
     });
   }
 
@@ -128,7 +124,7 @@ export class QuestionsComponent implements OnInit {
       search: this.filtroBusca
     }).subscribe({
       next: res => this.questoes.set(res.items),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao carregar questões.')
+      error: err => this.ui.error('Erro ao carregar questões', err.error?.error || 'Não foi possível buscar as questões.')
     });
   }
 
@@ -210,8 +206,9 @@ export class QuestionsComponent implements OnInit {
       next: () => {
         this.fecharModal();
         this.carregarQuestoes();
+        this.ui.success(id ? 'Questão atualizada' : 'Questão cadastrada', 'O banco de questões foi atualizado.');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao salvar questão.')
+      error: err => this.ui.error('Erro ao salvar questão', err.error?.error || 'Verifique os dados informados.')
     });
   }
 
@@ -220,11 +217,21 @@ export class QuestionsComponent implements OnInit {
     this.editingId.set(null);
   }
 
-  excluirQuestao(id: number): void {
-    if (!confirm('Deseja realmente excluir esta questão?')) return;
+  async excluirQuestao(id: number): Promise<void> {
+    const confirmado = await this.ui.confirm({
+      title: 'Excluir questão?',
+      message: 'Esta ação removerá permanentemente a questão do repositório.',
+      confirmText: 'Sim, excluir',
+      danger: true
+    });
+    if (!confirmado) return;
+
     this.questionService.deleteQuestao(id).subscribe({
-      next: () => this.carregarQuestoes(),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao excluir questão.')
+      next: () => {
+        this.carregarQuestoes();
+        this.ui.success('Questão excluída');
+      },
+      error: err => this.ui.error('Erro ao excluir questão', err.error?.error || 'Não foi possível remover a questão.')
     });
   }
 }
