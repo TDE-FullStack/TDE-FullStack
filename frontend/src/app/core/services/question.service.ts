@@ -21,42 +21,35 @@ export class QuestionService {
   private readonly baseUrl = 'http://localhost:5001/api';
 
   getQuestoes(filters: QuestionFilters = {}): Observable<PaginatedResponse<Questao>> {
-    const params = new HttpParams()
-      .set('page', filters.page || 1)
-      .set('size', filters.size || 100);
-      
+    const fetchParams = new HttpParams()
+      .set('page', 1)
+      .set('size', 200);
+
     if (filters.disciplina_id) {
       return this.http
-        .get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${filters.disciplina_id}/questions`, { params })
-        .pipe(map(res => this.aplicarFiltrosLocais(res, filters)));
+        .get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${filters.disciplina_id}/questions`, { params: fetchParams })
+        .pipe(map(res => this.filtrarEPaginar(res.items, filters)));
     }
-    
+
     const ids = filters.disciplinasIds || [];
     if (ids.length === 0) {
-      return of({ items: [], total: 0, page: 1, size: 50, pages: 1 });
+      return of({ items: [], total: 0, page: 1, size: filters.size || 10, pages: 1 });
     }
 
     const requests = ids.map(id =>
-      this.http.get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${id}/questions`, { params })
+      this.http.get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${id}/questions`, { params: fetchParams })
     );
 
     return forkJoin(requests).pipe(
       map(responses => {
         const todasQuestoes = responses.flatMap(r => r.items);
-        const paginado: PaginatedResponse<Questao> = {
-          items: todasQuestoes,
-          total: todasQuestoes.length,
-          page: 1,
-          size: todasQuestoes.length,
-          pages: 1
-        };
-        return this.aplicarFiltrosLocais(paginado, filters);
+        return this.filtrarEPaginar(todasQuestoes, filters);
       })
     );
   }
 
-  private aplicarFiltrosLocais(res: PaginatedResponse<Questao>, filters: QuestionFilters): PaginatedResponse<Questao> {
-    let items = res.items;
+  private filtrarEPaginar(lista: Questao[], filters: QuestionFilters): PaginatedResponse<Questao> {
+    let items = lista;
 
     if (filters.tipo) {
       items = items.filter(q => q.tipo === filters.tipo);
@@ -69,10 +62,18 @@ export class QuestionService {
       items = items.filter(q => q.descricao.toLowerCase().includes(termo));
     }
 
+    const size = filters.size || 10;
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / size));
+    const page = Math.min(Math.max(1, filters.page || 1), pages);
+    const start = (page - 1) * size;
+
     return {
-      ...res,
-      items,
-      total: items.length
+      items: items.slice(start, start + size),
+      total,
+      page,
+      size,
+      pages
     };
   }
 

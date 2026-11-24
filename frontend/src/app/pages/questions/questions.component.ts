@@ -28,32 +28,43 @@ import { QuestionModalComponent } from './components/question-modal.component';
         </button>
       </div>
       
-      <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <input
-          type="text"
-          [(ngModel)]="filtroBusca"
-          (ngModelChange)="carregarQuestoes()"
-          placeholder="Buscar no enunciado..."
-          class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition"
-        />
+      <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <input
+            type="text"
+            [(ngModel)]="filtroBusca"
+            (ngModelChange)="aplicarFiltros()"
+            placeholder="Buscar no enunciado..."
+            class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition"
+          />
 
-        <select [(ngModel)]="filtroDisciplinaId" (ngModelChange)="carregarQuestoes()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
-          <option [ngValue]="null">Todas as disciplinas</option>
-          <option *ngFor="let d of disciplinas()" [ngValue]="d.id">{{ d.nome }}</option>
-        </select>
+          <select [(ngModel)]="filtroDisciplinaId" (ngModelChange)="aplicarFiltros()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
+            <option [ngValue]="null">Todas as disciplinas</option>
+            <option *ngFor="let d of disciplinas()" [ngValue]="d.id">{{ d.nome }}</option>
+          </select>
 
-        <select [(ngModel)]="filtroTipo" (ngModelChange)="carregarQuestoes()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
-          <option value="">Todos os tipos</option>
-          <option value="multipla_escolha">Múltipla Escolha</option>
-          <option value="aberta">Discursiva / Aberta</option>
-        </select>
+          <select [(ngModel)]="filtroTipo" (ngModelChange)="aplicarFiltros()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
+            <option value="">Todos os tipos</option>
+            <option value="multipla_escolha">Múltipla Escolha</option>
+            <option value="aberta">Discursiva / Aberta</option>
+          </select>
 
-        <select [(ngModel)]="filtroDificuldade" (ngModelChange)="carregarQuestoes()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
-          <option value="">Todas as dificuldades</option>
-          <option value="facil">Fácil</option>
-          <option value="media">Média</option>
-          <option value="dificil">Difícil</option>
-        </select>
+          <select [(ngModel)]="filtroDificuldade" (ngModelChange)="aplicarFiltros()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
+            <option value="">Todas as dificuldades</option>
+            <option value="facil">Fácil</option>
+            <option value="media">Média</option>
+            <option value="dificil">Difícil</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100 text-xs text-slate-400">
+          <span>
+            {{ loadingQuestoes() ? 'Carregando questões...' : totalQuestoes() + ' questão(ões) encontrada(s)' }}
+          </span>
+          <span *ngIf="!loadingQuestoes() && totalPages() > 1">
+            Página {{ page() }} de {{ totalPages() }}
+          </span>
+        </div>
       </div>
       
       <div *ngIf="loadingQuestoes()" class="space-y-4">
@@ -84,6 +95,26 @@ import { QuestionModalComponent } from './components/question-modal.component';
           <p class="text-xs text-slate-400">Ajuste os filtros acima ou cadastre uma nova questão para começar.</p>
         </div>
       </div>
+      
+      <div *ngIf="!loadingQuestoes() && totalPages() > 1" class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
+        <span class="text-slate-500">
+          Mostrando {{ questoes().length }} de {{ totalQuestoes() }} questões (Página {{ page() }} de {{ totalPages() }})
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            (click)="mudarPagina(page() - 1)"
+            [disabled]="page() <= 1"
+            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+            <- Anterior
+          </button>
+          <button
+            (click)="mudarPagina(page() + 1)"
+            [disabled]="page() >= totalPages()"
+            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+            Próxima ->
+          </button>
+        </div>
+      </div>
     </div>
     
     <app-question-modal
@@ -107,6 +138,11 @@ export class QuestionsComponent implements OnInit {
 
   loadingQuestoes = signal(true);
   submitting = signal(false);
+
+  page = signal(1);
+  pageSize = 10;
+  totalQuestoes = signal(0);
+  totalPages = signal(1);
 
   filtroBusca = '';
   filtroDisciplinaId: number | null = null;
@@ -137,9 +173,22 @@ export class QuestionsComponent implements OnInit {
     });
   }
 
+  aplicarFiltros(): void {
+    this.page.set(1);
+    this.carregarQuestoes();
+  }
+
+  mudarPagina(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.totalPages()) return;
+    this.page.set(novaPagina);
+    this.carregarQuestoes();
+  }
+
   carregarQuestoes(): void {
     this.loadingQuestoes.set(true);
     this.questionService.getQuestoes({
+      page: this.page(),
+      size: this.pageSize,
       disciplina_id: this.filtroDisciplinaId,
       disciplinasIds: this.disciplinas().map(d => d.id),
       tipo: this.filtroTipo,
@@ -148,7 +197,12 @@ export class QuestionsComponent implements OnInit {
     })
       .pipe(finalize(() => this.loadingQuestoes.set(false)))
       .subscribe({
-        next: res => this.questoes.set(res.items),
+        next: res => {
+          this.questoes.set(res.items);
+          this.totalQuestoes.set(res.total);
+          this.totalPages.set(res.pages || 1);
+          this.page.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar questões', err.error?.error || 'Não foi possível buscar as questões.')
       });
   }

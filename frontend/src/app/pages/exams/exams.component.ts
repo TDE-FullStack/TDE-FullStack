@@ -61,12 +61,12 @@ import { ExamModalComponent } from './components/exam-modal.component';
       </div>
       
       <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
-        <select [(ngModel)]="filtroDisciplinaId" (ngModelChange)="carregarAvaliacoes()" class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
+        <select [(ngModel)]="filtroDisciplinaId" (ngModelChange)="aplicarFiltros()" class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
           <option [ngValue]="null">Todas as disciplinas</option>
           <option *ngFor="let d of disciplinasPermitidas()" [ngValue]="d.id">{{ d.nome }}</option>
         </select>
         <span class="text-xs text-slate-400">
-          {{ loadingAvaliacoes() ? 'Carregando avaliações...' : avaliacoes().length + ' avaliação(ões) encontrada(s)' }}
+          {{ loadingAvaliacoes() ? 'Carregando avaliações...' : totalAvaliacoes() + ' avaliação(ões) encontrada(s)' }}
         </span>
       </div>
       
@@ -101,6 +101,26 @@ import { ExamModalComponent } from './components/exam-modal.component';
           <p class="text-xs text-slate-400">Clique em "+ Nova Avaliação" para montar uma prova com questões do banco.</p>
         </div>
       </div>
+      
+      <div *ngIf="!loadingAvaliacoes() && totalPages() > 1" class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
+        <span class="text-slate-500">
+          Mostrando {{ avaliacoes().length }} de {{ totalAvaliacoes() }} avaliações (Página {{ page() }} de {{ totalPages() }})
+        </span>
+        <div class="flex items-center gap-2">
+          <button
+            (click)="mudarPagina(page() - 1)"
+            [disabled]="page() <= 1"
+            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+            <- Anterior
+          </button>
+          <button
+            (click)="mudarPagina(page() + 1)"
+            [disabled]="page() >= totalPages()"
+            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+            Próxima ->
+          </button>
+        </div>
+      </div>
     </div>
     
     <app-exam-modal [isOpen]="modalOpen()" [cursos]="cursosPermitidos()" [disciplinas]="disciplinasPermitidas()" (close)="modalOpen.set(false)" (save)="salvarAvaliacao($event)" />
@@ -119,6 +139,11 @@ export class ExamsComponent implements OnInit {
 
   loadingAvaliacoes = signal(true);
   submitting = signal(false);
+
+  page = signal(1);
+  pageSize = 10;
+  totalAvaliacoes = signal(0);
+  totalPages = signal(1);
 
   filtroDisciplinaId: number | null = null;
   modalOpen = signal(false);
@@ -154,12 +179,28 @@ export class ExamsComponent implements OnInit {
     });
   }
 
+  aplicarFiltros(): void {
+    this.page.set(1);
+    this.carregarAvaliacoes();
+  }
+
+  mudarPagina(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.totalPages()) return;
+    this.page.set(novaPagina);
+    this.carregarAvaliacoes();
+  }
+
   carregarAvaliacoes(): void {
     this.loadingAvaliacoes.set(true);
-    this.evaluationService.getAvaliacoes(1, 50, this.filtroDisciplinaId)
+    this.evaluationService.getAvaliacoes(this.page(), this.pageSize, this.filtroDisciplinaId)
       .pipe(finalize(() => this.loadingAvaliacoes.set(false)))
       .subscribe({
-        next: res => this.avaliacoes.set(res.items),
+        next: res => {
+          this.avaliacoes.set(res.items);
+          this.totalAvaliacoes.set(res.total);
+          this.totalPages.set(res.pages || 1);
+          this.page.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar avaliações', err.error?.error || 'Não foi possível buscar as avaliações.')
       });
   }
