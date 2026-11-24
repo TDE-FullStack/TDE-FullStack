@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
+import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 import { Curso, Disciplina } from '../../models/api.models';
 import { CourseSidebarComponent } from './components/course-sidebar.component';
 import { DisciplineTableComponent } from './components/discipline-table.component';
@@ -33,11 +34,6 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
             + Nova Disciplina
           </button>
         </div>
-      </div>
-      
-      <div *ngIf="errorMessage()" class="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-xs flex items-center justify-between">
-        <span>{{ errorMessage() }}</span>
-        <button (click)="errorMessage.set('')" class="font-bold hover:underline cursor-pointer">Fechar</button>
       </div>
       
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -83,11 +79,11 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
 })
 export class CoursesComponent implements OnInit {
   private academicService = inject(AcademicService);
+  private ui = inject(UiFeedbackService);
   public authService = inject(AuthService);
 
   cursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
-  errorMessage = signal<string>('');
 
   selectedCursoId = signal<number | null>(null);
   buscaDisciplina = signal<string>('');
@@ -121,12 +117,12 @@ export class CoursesComponent implements OnInit {
   carregarDados(): void {
     this.academicService.getCursos().subscribe({
       next: res => this.cursos.set(res.items),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao carregar cursos.')
+      error: err => this.ui.error('Erro ao carregar cursos', err.error?.error || 'Não foi possível buscar os cursos.')
     });
 
     this.academicService.getDisciplinas().subscribe({
       next: res => this.disciplinas.set(res.items),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao carregar disciplinas.')
+      error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
     });
   }
 
@@ -158,19 +154,28 @@ export class CoursesComponent implements OnInit {
       next: () => {
         this.fecharDrawer();
         this.carregarDados();
+        this.ui.success(id ? 'Curso atualizado' : 'Curso cadastrado', 'A estrutura acadêmica foi atualizada.');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao salvar curso.')
+      error: err => this.ui.error('Erro ao salvar curso', err.error?.error || 'Verifique os dados informados.')
     });
   }
 
-  excluirCurso(id: number): void {
-    if (!confirm('Excluir este curso?')) return;
+  async excluirCurso(id: number): Promise<void> {
+    const confirmado = await this.ui.confirm({
+      title: 'Excluir curso?',
+      message: 'Esta ação removerá o curso selecionado do catálogo acadêmico.',
+      confirmText: 'Sim, excluir',
+      danger: true
+    });
+    if (!confirmado) return;
+
     this.academicService.deleteCurso(id).subscribe({
       next: () => {
         if (this.selectedCursoId() === id) this.selectedCursoId.set(null);
         this.carregarDados();
+        this.ui.success('Curso excluído');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao excluir curso.')
+      error: err => this.ui.error('Erro ao excluir curso', err.error?.error || 'Não foi possível remover o curso.')
     });
   }
   
@@ -203,16 +208,27 @@ export class CoursesComponent implements OnInit {
       next: () => {
         this.fecharDrawer();
         this.carregarDados();
+        this.ui.success(id ? 'Disciplina atualizada' : 'Disciplina cadastrada', 'A grade curricular foi atualizada.');
       },
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao salvar disciplina.')
+      error: err => this.ui.error('Erro ao salvar disciplina', err.error?.error || 'Verifique os dados informados.')
     });
   }
 
-  excluirDisciplina(id: number): void {
-    if (!confirm('Excluir esta disciplina?')) return;
+  async excluirDisciplina(id: number): Promise<void> {
+    const confirmado = await this.ui.confirm({
+      title: 'Excluir disciplina?',
+      message: 'Esta ação removerá a disciplina da grade do curso.',
+      confirmText: 'Sim, excluir',
+      danger: true
+    });
+    if (!confirmado) return;
+
     this.academicService.deleteDisciplina(id).subscribe({
-      next: () => this.carregarDados(),
-      error: err => this.errorMessage.set(err.error?.error || 'Erro ao excluir disciplina.')
+      next: () => {
+        this.carregarDados();
+        this.ui.success('Disciplina excluída');
+      },
+      error: err => this.ui.error('Erro ao excluir disciplina', err.error?.error || 'Não foi possível remover a disciplina.')
     });
   }
 }
