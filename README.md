@@ -1,8 +1,8 @@
-# TDE1 - API de Gestão de Avaliações (Full Stack)
+# AvaliaFlow — Sistema Full Stack de Gestão de Avaliações
 
-Aplicação backend em **Python/Flask** para gerenciamento de cursos, disciplinas e usuários, desenvolvida como parte do Trabalho de Desenvolvimento de Engenharia (TDE) do curso de Engenharia da Computação.
+Aplicação **Full Stack** desenvolvida em **Python/Flask** (Backend REST API) e **Angular + Tailwind CSS** (Frontend Web) para gerenciamento de estrutura curricular (cursos e disciplinas), banco de questões, montagem de avaliações e exportação oficial em PDF.
 
-Este guia foi escrito para que qualquer pessoa (inclusive o professor) consiga **subir o projeto, criar/logar como Admin e testar todos os endpoints pelo Postman** sem dificuldade.
+Este guia reúne o passo a passo completo para **subir o backend e o frontend, inicializar o banco com dados de demonstração, acessar como Administrador ou Docente e testar todas as funcionalidades**.
 
 ## Equipe:
 - Daniel Marques Carvalho
@@ -15,22 +15,26 @@ Este guia foi escrito para que qualquer pessoa (inclusive o professor) consiga *
 
 ## 1. Requisitos
 
-- **Python 3.10+** instalado (`python --version`)
+- **Python 3.10+** (`python --version`)
 - **pip** (`python -m pip --version`)
-- **Postman** (Desktop ou Web) — opcional, apenas para testar as requisições
-- Nenhum servidor de banco de dados externo é necessário: usamos **SQLite** local
+- **Node.js 20+ e npm** (`node -v` e `npm -v`) — para executar o frontend Angular
+- Nenhum servidor de banco de dados externo é necessário: o projeto utiliza **SQLite** local.
 
 ---
 
-## 2. Passo a passo (do zero até testar)
+## 2. Passo a Passo para Executar o Projeto
 
-### 2.1. Clonar / abrir o projeto
+O repositório está dividido em duas pastas principais: `backend/` (API Flask) e `frontend/` (Aplicação Web Angular).
 
-Entre na pasta raiz do projeto (a que contém `run.py`, `app/` e `requirements.txt`).
+### 2.1. Subir o Backend (API Flask)
 
-> Todos os comandos abaixo devem ser executados **na raiz do projeto**.
+Abra um terminal na pasta `backend/`:
 
-### 2.2. Criar e ativar o ambiente virtual (recomendado)
+```powershell
+cd backend
+```
+
+#### Criar e ativar o ambiente virtual
 
 Windows (PowerShell):
 ```powershell
@@ -44,15 +48,13 @@ python -m venv .venv
 source .venv/bin/activate
 ```
 
-### 2.3. Instalar as dependências
+#### Instalar as dependências Python
 
 ```bash
 python -m pip install -r requirements.txt
 ```
 
-### 2.4. Configurar as variáveis de ambiente
-
-Copie o arquivo de exemplo e ajuste os valores:
+#### Configurar as variáveis de ambiente
 
 Windows (PowerShell):
 ```powershell
@@ -76,294 +78,160 @@ ADMIN_EMAIL="admin@email.com"
 ADMIN_PASSWORD="admin123"
 ```
 
-- `DB_URL` — banco local oficial (SQLite em `instance/tde1.sqlite`). Não precisa de servidor externo.
-- `JWT_SECRET` — chave para assinar os tokens JWT. **Obrigatória**; troque por um valor aleatório.
-- `AUTO_INIT_DB` — quando `true`, cria as tabelas ausentes na subida (conveniência de dev). **Nunca apaga dados.**
-- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — usados **apenas** pelo seed para criar o Admin.
-
-### 2.5. Criar o banco, o Admin e os dados de exemplo (seed)
+#### Criar o banco, o Admin e os dados de exemplo (seed)
 
 ```bash
 python scripts/init_db.py
 ```
 
-Esse comando (idempotente, **não apaga dados existentes**):
+Esse comando é idempotente (**não apaga dados existentes**) e prepara:
+- a pasta `instance/` e todas as tabelas do banco SQLite;
+- o usuário **Administrador** padrão (`admin@email.com` / `admin123`);
+- cursos, disciplinas e templates iniciais de demonstração.
 
-- cria a pasta `instance/` e as tabelas, se não existirem;
-- cria o usuário **Admin** (padrão: `admin@email.com` / `admin123`);
-- insere 3 cursos e 5 disciplinas de demonstração.
+> Para recriar o banco do zero a qualquer momento, apague `backend/instance/tde1.sqlite` e rode `python scripts/init_db.py` novamente.
 
-Saída esperada (exemplo):
-
-```
-[seed] banco: sqlite:///.../instance/tde1.sqlite
-[seed] admin criado: admin@email.com (senha temporária; altere após o primeiro login)
-[seed] 3 cursos inseridos
-[seed] 5 disciplinas processadas
-[seed] concluído. Nenhum dado existente foi apagado.
-```
-
-> Para recriar tudo do zero, apague o arquivo `instance/tde1.sqlite` e rode o seed novamente.
-
-### 2.6. Subir a aplicação
+#### Iniciar o servidor da API
 
 ```bash
 python run.py
 ```
 
 A API ficará disponível em:
-
 ```
 http://127.0.0.1:5001/
 ```
 
-Teste rápido no navegador: acesse `http://127.0.0.1:5001/` — deve retornar um JSON com `"status": "online"`.
-
 ---
 
-## 3. Credenciais do Admin (para testes)
+### 2.2. Subir o Frontend (Angular)
 
-| Campo | Valor |
-|---|---|
-| E-mail | `admin@email.com` |
-| Senha  | `admin123` |
+Abra um **segundo terminal** na pasta `frontend/`:
 
-> É uma credencial **temporária de demonstração**, armazenada apenas como hash (Werkzeug/scrypt). Troque a senha após o primeiro login em qualquer ambiente real.
-> Para usar outras credenciais, altere `ADMIN_EMAIL` / `ADMIN_PASSWORD` no `.env` **antes** de rodar `python scripts/init_db.py`.
-
----
-
-## 4. Testando pelo Postman
-
-### 4.1. Configuração inicial
-
-1. Abra o Postman e crie uma **Collection** (ex.: `TDE1 - API`).
-2. Crie uma variável de coleção chamada `base_url` com o valor:
-   ```
-   http://127.0.0.1:5001
-   ```
-3. Em cada requisição, use `{{base_url}}` antes do caminho (ex.: `{{base_url}}/api/login`).
-
-### 4.2. Passo 1 — Login (obter o token JWT)
-
-- **Método:** `POST`
-- **URL:** `{{base_url}}/api/login`
-- **Body → raw → JSON:**
-  ```json
-  {
-    "email": "admin@email.com",
-    "senha": "admin123"
-  }
-  ```
-
-Resposta esperada (**200**):
-```json
-{ "access_token": "eyJhbGciOiJIUzI1NiIs..." }
+```powershell
+cd frontend
+npm install
+npm start
 ```
 
-Copie o valor de `access_token`.
+A aplicação web ficará disponível em:
+```
+http://localhost:4200/
+```
 
-### 4.3. Passo 2 — Autenticar as próximas requisições
-
-Nas rotas protegidas, vá em **Authorization**:
-
-- **Type:** `Bearer Token`
-- **Token:** cole o `access_token` obtido no login
-
-> Dica: salve o token em uma variável de coleção `{{token}}` e use `Bearer {{token}}`.
-
-### 4.4. Passo 3 — Criar um usuário (apenas Admin)
-
-- **Método:** `POST`
-- **URL:** `{{base_url}}/api/users`
-- **Authorization:** Bearer Token (do Admin)
-- **Body → raw → JSON:**
-  ```json
-  {
-    "nome": "Maria Souza",
-    "email": "maria@email.com",
-    "senha": "senha123",
-    "tipo": "autor"
-  }
-  ```
-
-Resposta esperada (**201**): dados do usuário criado.
-
-> `tipo` aceita `"admin"` ou `"autor"`.
-
-### 4.5. Passo 4 — Listar usuários (apenas Admin)
-
-- **Método:** `GET`
-- **URL:** `{{base_url}}/api/users?page=1&size=10`
-- **Authorization:** Bearer Token (do Admin)
-
-Resposta (**200**): objeto paginado com `items`, `total`, `page`, `size`, `pages`.
+*(Caso a porta `4200` esteja em uso ou configurada diferente no `package.json`, utilize a URL exibida pelo Angular CLI no terminal.)*
 
 ---
 
-## 5. Referência de Endpoints
+## 3. Credenciais de Acesso (Demonstração)
+
+| Perfil | E-mail | Senha | Permissões |
+|---|---|---|---|
+| **Administrador** | `admin@email.com` | `admin123` | Gerencia cursos, disciplinas, templates PDF, usuários e vínculos acadêmicos |
+| **Docente / Autor** | `autor@email.com` | `autor123`| Cria questões e monta/exporta avaliações nas disciplinas vinculadas |
+
+---
+
+## 4. Funcionalidades do Sistema Web (AvaliaFlow)
+
+- **Autenticação JWT & Controle de Acesso:** Login com persistência de sessão, renovação/expiração automática (`401`) e proteção de rotas por perfil (`admin` vs. `autor`).
+- **Dashboard Acadêmico:** Indicadores em tempo real de cursos ativos, disciplinas, banco de questões e avaliações geradas, além dos vínculos do docente logado.
+- **Estrutura Curricular (`/courses`):** Navegação por curso, filtragem de disciplinas por nome e CRUD administrativo completo.
+- **Banco de Questões (`/questions`):** Cadastro e edição de questões **objetivas (múltipla escolha)** e **discursivas (abertas)** com filtros por disciplina, tipo, dificuldade, busca no enunciado e paginação.
+- **Avaliações & Exportação PDF (`/exams`):** Montagem de provas selecionando questões do banco com atribuição de pontuação individual, listagem paginada e exportação direta em **PDF** utilizando templates institucionais.
+- **Administração de Usuários (`/users`):** Cadastro de docentes/administradores, redefinição de senhas e associação dinâmica de **cursos** e **disciplinas** permitidas para cada docente.
+- **Meu Perfil (`/profile`):** Edição dos próprios dados cadastrais (`nome` e `email`) e alteração segura de senha.
+
+---
+
+## 5. Referência Resumida dos Endpoints (API)
 
 Legenda: 🔓 público · 🔐 requer JWT · 👑 apenas Admin
 
-| Método | Rota | Acesso | Descrição |
-|---|---|---|---|
-| `GET` | `/` | 🔓 | Health check (`{"status": "online"}`) |
-| `POST` | `/api/login` | 🔓 | Autentica e retorna o token JWT |
-| `GET` | `/api/courses` | 🔓 | Lista cursos (paginado: `?page=&size=`) |
-| `GET` | `/api/courses/<id>` | 🔓 | Busca curso por ID |
-| `POST` | `/api/courses` | 👑 | Cria curso |
-| `PUT` | `/api/courses/<id>` | 👑 | Atualiza curso |
-| `DELETE` | `/api/courses/<id>` | 👑 | Remove curso |
-| `GET` | `/api/disciplines` | 🔓 | Lista disciplinas (paginado) |
-| `GET` | `/api/disciplines/<id>` | 🔓 | Busca disciplina por ID |
-| `GET` | `/api/courses/<id>/disciplines` | 🔓 | Lista disciplinas de um curso (paginado) |
-| `POST` | `/api/disciplines` | 👑 | Cria disciplina |
-| `PUT` | `/api/disciplines/<id>` | 👑 | Atualiza disciplina |
-| `DELETE` | `/api/disciplines/<id>` | 👑 | Remove disciplina |
-| `POST` | `/api/users` | 👑 | Cria usuário |
-| `GET` | `/api/users` | 👑 | Lista usuários (paginado) |
-| `PUT` | `/api/users/<id>` | 🔐 (próprio usuário) | Atualiza `nome`/`email` do próprio usuário |
-| `PUT` | `/api/users/<id>/change-password` | 🔐 (próprio usuário) | Altera a própria senha |
-| `POST` | `/api/users/<id>/reset-password` | 👑 | Reseta a senha de um usuário |
-| `DELETE` | `/api/users/<id>` | 👑 | Remove usuário |
-
-### Exemplos de payload
-
-**Criar/atualizar curso** (`POST` / `PUT /api/courses`):
-```json
-{
-  "nome": "Engenharia de Software",
-  "descricao": "Curso de graduação",
-  "formato_aula": "presencial"
-}
-```
-> `formato_aula` aceita: `"presencial"`, `"EAD"` ou `"semi-presencial"`.
-
-**Criar/atualizar disciplina** (`POST` / `PUT /api/disciplines`):
-```json
-{
-  "nome": "Programação Web",
-  "descricao": "Desenvolvimento de aplicações web",
-  "carga_horaria": 80,
-  "turno": "Noturno",
-  "curso_id": 1
-}
-```
-> `turno` aceita: `"Vespertino"` ou `"Noturno"`. `curso_id` deve existir.
-
-**Alterar a própria senha** (`PUT /api/users/<id>/change-password`):
-```json
-{
-  "senha_atual": "admin123",
-  "nova_senha": "novaSenha123"
-}
-```
-
-**Resetar senha (Admin)** (`POST /api/users/<id>/reset-password`):
-```json
-{
-  "nova_senha": "senhaTemporaria123"
-}
-```
-
-### Códigos de resposta
-
-- `200` / `201` — sucesso
-- `204` — exclusão bem-sucedida (sem corpo)
-- `400` — payload inválido/ausente
-- `401` — não autenticado (token ausente/inválido) ou credenciais inválidas
-- `403` — autenticado, mas sem permissão
-- `404` — recurso não encontrado
-
-Erros seguem o contrato: `{ "error": "mensagem" }`.
+| Domínio | Método | Rota | Acesso | Descrição |
+|---|---|---|---|---|
+| **Sistema** | `GET` | `/` | 🔓 | Health check (`{"status": "online"}`) |
+| **Auth** | `POST` | `/api/login` | 🔓 | Autentica e retorna o token JWT |
+| **Cursos** | `GET` | `/api/courses` | 🔓 | Lista cursos (paginado: `?page=&size=`) |
+| **Cursos** | `POST / PUT / DELETE` | `/api/courses` (`/<id>`) | 👑 | Cria, atualiza ou remove curso |
+| **Disciplinas** | `GET` | `/api/disciplines` | 🔓 | Lista disciplinas (paginado) |
+| **Disciplinas** | `POST / PUT / DELETE` | `/api/disciplines` (`/<id>`) | 👑 | Cria, atualiza ou remove disciplina |
+| **Questões** | `GET` | `/api/disciplines/<id>/questions` | 🔐 | Lista questões de uma disciplina (paginado) |
+| **Questões** | `POST / PUT / DELETE` | `/api/questions` (`/<id>`) | 🔐 | Cria, edita ou remove questão (autor/admin) |
+| **Avaliações** | `GET` | `/api/evaluations` | 🔐 | Lista avaliações (paginado) |
+| **Avaliações** | `POST / DELETE` | `/api/evaluations` (`/<id>`) | 🔐 | Cria ou remove avaliação (autor/admin) |
+| **Exportação** | `POST` | `/api/evaluations/<id>/generate-pdf` | 🔐 | Gera o arquivo PDF da avaliação |
+| **Templates** | `GET / POST / DELETE` | `/api/templates` (`/<id>`) | 🔐 / 👑 | Lista ou gerencia templates de PDF |
+| **Usuários** | `GET / POST / DELETE` | `/api/users` (`/<id>`) | 👑 | Lista, cria ou remove usuários |
+| **Usuários** | `PUT` | `/api/users/<id>` | 🔐 | Atualiza `nome`/`email` do próprio usuário |
+| **Usuários** | `PUT` | `/api/users/<id>/change-password` | 🔐 | Altera a própria senha |
+| **Usuários** | `POST` | `/api/users/<id>/reset-password` | 👑 | Redefine a senha de um usuário |
+| **Vínculos** | `POST / DELETE` | `/api/users/<id>/courses/<cid>` | 👑 | Vincula/desvincula curso ao usuário |
+| **Vínculos** | `POST / DELETE` | `/api/users/<id>/disciplines/<did>` | 👑 | Vincula/desvincula disciplina ao usuário |
 
 ---
 
-## 6. Fluxo rápido sugerido para o professor
+## 6. Testes Automatizados (Backend)
 
-1. `python -m pip install -r requirements.txt`
-2. `python scripts/init_db.py`  → cria banco + Admin + dados de exemplo
-3. `python run.py`  → sobe a API em `http://127.0.0.1:5001`
-4. No Postman: `POST {{base_url}}/api/login` com `admin@email.com` / `admin123` → copie o token
-5. Use o token como **Bearer Token** e teste:
-   - `POST {{base_url}}/api/courses` (criar curso) → **201**
-   - `GET {{base_url}}/api/courses` (listar) → **200**
-   - `POST {{base_url}}/api/users` (criar usuário) → **201**
-   - Repita `POST /api/courses` **sem** token → deve retornar **401**
-
----
-
-## 7. Testes automatizados
-
-A suíte usa **Pytest** com SQLite em memória (isolado do banco real). Rode a partir da raiz:
+A suíte de testes utiliza **Pytest** com banco SQLite em memória (isolado do banco local). A partir da pasta `backend/`:
 
 ```bash
-python -m pytest -v                       # suíte completa
-python -m pytest -q                       # resumido
-
-# por domínio
-python -m pytest tests/test_auth.py -v
-python -m pytest tests/test_users.py -v
-python -m pytest tests/test_courses.py -v
-python -m pytest tests/test_disciplines.py -v
-python -m pytest tests/test_db_session.py -v
+python -m pytest -v
 ```
 
 ---
 
-## 8. Solução de problemas
+## 7. Tecnologias Utilizadas
 
-| Sintoma | Causa provável | Solução |
-|---|---|---|
-| `RuntimeError: Variaveis de ambiente obrigatorias ausentes: DB_URL, JWT_SECRET` | `.env` não existe ou está incompleto | Copie `.env.example` para `.env` e preencha os valores |
-| `401 Unauthorized` nas rotas protegidas | Token ausente/expirado ou header mal formatado | Faça login novamente e envie `Authorization: Bearer <token>` |
-| `403 Acesso negado` | Usuário logado não é `admin` | Use as credenciais do Admin (`admin@email.com`) |
-| Login retorna `401 Credenciais inválidas` | Admin ainda não foi criado ou senha diferente | Rode `python scripts/init_db.py` e confira `ADMIN_PASSWORD` no `.env` |
-| Erro de porta em uso | Porta `5001` ocupada | Encerre o processo anterior ou ajuste a porta em `run.py` |
-| Quero começar do zero | Dados antigos no banco | Apague `instance/tde1.sqlite` e rode `python scripts/init_db.py` |
+### Backend
+- **Python 3** & **Flask 3**
+- **Flask-SQLAlchemy** (SQLAlchemy 2.0) & **SQLite**
+- **Flask-JWT-Extended** (autenticação via Bearer Token)
+- **WeasyPrint / ReportLab** (geração de PDFs a partir de templates)
+- **Pytest** (testes automatizados)
 
----
-
-## 9. Tecnologias
-
-- Python 3
-- Flask 3
-- Flask-SQLAlchemy (SQLAlchemy 2.0)
-- Flask-JWT-Extended (autenticação JWT)
-- Werkzeug (hash de senhas — scrypt)
-- SQLite (banco local oficial — `instance/tde1.sqlite`)
-- Pytest (testes automatizados)
+### Frontend
+- **Angular** (Standalone Components & Signals)
+- **TypeScript** & **RxJS**
+- **Tailwind CSS**
 
 ---
 
-## 10. Estrutura do Projeto
+## 8. Estrutura do Projeto
 
 ```
 /
-├── app/
-│   ├── models/       # Entidades e tabelas SQLAlchemy
-│   ├── routes/       # Blueprints do Flask (endpoints da API)
-│   ├── services/     # Regras de negócio
-│   ├── utils.py      # Decoradores (@admin_required) e utilitários
-│   ├── errors.py     # Handlers globais de erro (JSON)
-│   └── __init__.py   # Application Factory
-├── tests/            # Testes automatizados (Pytest)
-├── scripts/
-│   └── init_db.py    # Seed: cria schema, Admin e dados de exemplo
-├── postman/          # Espaço para coleções Postman
-├── instance/         # Banco SQLite local (tde1.sqlite) — gerado em runtime
-├── tde1_database_setup.sql   # Schema de referência (SQLite)
-├── .env / .env.example
-├── requirements.txt  # Dependências Python
-└── run.py            # Entry point da aplicação (porta 5001)
+├── backend/
+│   ├── app/
+│   │   ├── models/       # Entidades SQLAlchemy (Usuario, Curso, Disciplina, Questao, Avaliacao, Template)
+│   │   ├── routes/       # Blueprints REST (/api/...)
+│   │   ├── services/     # Regras de negócio e geração de PDF
+│   │   ├── templates/    # Templates HTML/PDF das provas
+│   │   ├── utils.py      # Decoradores (@admin_required) e paginação
+│   │   └── __init__.py   # Application Factory e CORS
+│   ├── scripts/
+│   │   └── init_db.py    # Seed inicial do banco SQLite
+│   ├── tests/            # Testes automatizados (Pytest)
+│   ├── requirements.txt  # Dependências Python
+│   └── run.py            # Entry point da API (porta 5001)
+├── frontend/
+│   ├── src/app/
+│   │   ├── core/         # Guards, Interceptor JWT e Services HTTP
+│   │   ├── models/       # Interfaces TypeScript
+│   │   ├── pages/        # Login, Dashboard, Courses, Questions, Exams, Users e Profile
+│   │   └── shared/       # Componentes globais (Toasts, Modais de Confirmação e Barra de Progresso)
+│   └── package.json      # Dependências Angular e scripts
+└── README.md
 ```
 
 ---
 
-## 11. Documentação complementar
+## 9. Solução de Problemas Comuns
 
-- [`Arquitetura.md`](Arquitetura.md) — arquitetura operacional, mapa de arquivos e decisões de banco.
-- [`Relatorio.md`](Relatorio.md) — status operacional e histórico de correções.
-- [`PLANO_DE_ACAO_TDE2.md`](PLANO_DE_ACAO_TDE2.md) — plano de evolução para o TDE2.
-
-> Observação: os endpoints de vínculo `usuario_curso` e `usuario_disciplina` **não** existem no TDE1; são escopo explícito do TDE2.
+| Sintoma | Causa provável | Solução |
+|---|---|---|
+| `RuntimeError: Variaveis de ambiente obrigatorias ausentes` | `.env` não existe em `backend/` | Copie `.env.example` para `.env` e preencha `DB_URL` e `JWT_SECRET` |
+| Frontend não carrega dados ou exibe erro de rede | Backend Flask não está rodando na porta `5001` | Inicie `python run.py` dentro de `backend/` antes de acessar o frontend |
+| `401 Unauthorized` | Token expirado ou ausente | Faça login novamente pela tela `/login` |
+| Login falha com `admin@email.com` | Banco ainda não foi populado | Rode `python scripts/init_db.py` dentro de `backend/` |
+| Quero resetar todos os dados | Dados de teste antigos | Apague `backend/instance/tde1.sqlite` e rode `python scripts/init_db.py` |

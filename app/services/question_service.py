@@ -132,6 +132,17 @@ class QuestionService:
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
 
+        if 'disciplina_id' in data:
+            disciplina_id = data['disciplina_id']
+            if not isinstance(disciplina_id, int):
+                return {"error": "disciplina_id inválido"}, 400
+            disciplina = db.session.get(Disciplina, disciplina_id)
+            if not disciplina:
+                return {"error": "Disciplina não encontrada"}, 404
+            if user.tipo != 'admin' and disciplina not in user.disciplinas:
+                return {"error": "Autor não está associado a esta disciplina"}, 403
+            q.disciplina_id = disciplina_id
+
         if 'descricao' in data:
             desc = data['descricao']
             if not isinstance(desc, str) or not desc.strip():
@@ -143,6 +154,38 @@ class QuestionService:
             if dif not in VALID_DIFICULDADES:
                 return {"error": "dificuldade inválida"}, 400
             q.dificuldade = dif
+
+        if 'tipo' in data:
+            novo_tipo = data['tipo']
+            if novo_tipo not in VALID_TIPOS_QUESTAO:
+                return {"error": "tipo deve ser 'aberta' ou 'multipla_escolha'"}, 400
+            q.tipo = novo_tipo
+
+        if q.tipo == 'aberta':
+            q.opcoes.clear()
+        elif q.tipo == 'multipla_escolha' and 'opcoes' in data:
+            opcoes_data = data.get('opcoes')
+            if not isinstance(opcoes_data, list) or len(opcoes_data) < 2:
+                return {"error": "Questão de múltipla escolha deve conter pelo menos 2 opções"}, 400
+
+            novas_opcoes = []
+            corretas = 0
+            for op in opcoes_data:
+                if not isinstance(op, dict):
+                    return {"error": "Estrutura de opção inválida"}, 400
+                texto = op.get('texto')
+                correta = bool(op.get('correta', False))
+                if not isinstance(texto, str) or not texto.strip():
+                    return {"error": "Texto da opção não pode ser vazio"}, 400
+                if correta:
+                    corretas += 1
+                novas_opcoes.append(OpcaoQuestao(texto=texto.strip(), correta=correta))
+
+            if corretas != 1:
+                return {"error": "A questão de múltipla escolha deve ter exatamente 1 opção correta"}, 400
+
+            q.opcoes.clear()
+            q.opcoes.extend(novas_opcoes)
 
         db.session.commit()
         return {"message": "Questão atualizada com sucesso"}, 200

@@ -1,8 +1,11 @@
-import os
 import io
 from flask import send_file
-from reportlab.lib.pagesizes import letter
-from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4
+from reportlab.lib import colors
+from reportlab.lib.units import cm
+from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
 from app import db
 from app.models.avaliacao import TemplateAvaliacao, Avaliacao
 from app.models.usuario import Usuario
@@ -74,6 +77,27 @@ class TemplateService:
         return None, 204
 
     @staticmethod
+    def _formatar_metadados_tipo(tipo):
+        titulos_base = {
+            'AV1': '1ª AVALIAÇÃO (AV1)',
+            'AV2': '2ª AVALIAÇÃO (AV2)',
+            'FINAL': 'AVALIAÇÃO FINAL',
+        }
+        prefixo = tipo.split('-')[0]
+        titulo = titulos_base.get(prefixo, f'AVALIAÇÃO — {tipo}')
+
+        tags = []
+        if 'SEGUNDA-CHAMADA' in tipo:
+            tags.append('2ª CHAMADA')
+        if 'ADAPTADA' in tipo:
+            tags.append('VERSÃO ADAPTADA')
+
+        subtitulo_modalidade = ' • '.join(tags) if tags else 'CHAMADA REGULAR'
+        is_adaptada = 'ADAPTADA' in tipo
+        is_segunda_chamada = 'SEGUNDA-CHAMADA' in tipo
+        return titulo, subtitulo_modalidade, is_adaptada, is_segunda_chamada
+
+    @staticmethod
     def generate_evaluation_pdf(avaliacao_id, template_id, current_user_id):
         avaliacao = db.session.get(Avaliacao, avaliacao_id)
         if not avaliacao:
@@ -87,61 +111,226 @@ class TemplateService:
         if not template:
             return {"error": "Template não encontrado"}, 404
 
+        titulo_prova, subtitulo_modalidade, is_adaptada, is_segunda_chamada = (
+            TemplateService._formatar_metadados_tipo(avaliacao.tipo)
+        )
+        is_gabarito = 'gabarito' in template.nome_arquivo.lower()
+
+        tam_enunciado = 11.5 if is_adaptada else 10
+        leading_enunciado = 16 if is_adaptada else 14
+        tam_opcao = 11 if is_adaptada else 9.5
+
         buffer = io.BytesIO()
-        pdf = canvas.Canvas(buffer, pagesize=letter)
-        largura, altura = letter
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=1.8 * cm,
+            rightMargin=1.8 * cm,
+            topMargin=1.6 * cm,
+            bottomMargin=1.8 * cm
+        )
 
-        y = altura - 50
-        
-        pdf.setFont("Helvetica-Bold", 14)
-        pdf.drawCentredString(largura / 2, y, f"AVALIAÇÃO: {avaliacao.tipo}")
-        y -= 25
+        styles = getSampleStyleSheet()
+        estilo_instituicao = ParagraphStyle(
+            'Instituicao',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=12,
+            alignment=TA_CENTER,
+            spaceAfter=2
+        )
+        estilo_subtitulo = ParagraphStyle(
+            'Subtitulo',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=9,
+            textColor=colors.HexColor('#475569'),
+            alignment=TA_CENTER
+        )
+        estilo_celula = ParagraphStyle(
+            'Celula',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=9,
+            leading=12
+        )
+        estilo_instrucoes = ParagraphStyle(
+            'Instrucoes',
+            parent=styles['Normal'],
+            fontName='Helvetica-Oblique',
+            fontSize=8.5,
+            textColor=colors.HexColor('#334155'),
+            leading=11
+        )
+        estilo_questao_titulo = ParagraphStyle(
+            'QuestaoTitulo',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=10,
+            textColor=colors.HexColor('#0f172a'),
+            spaceBefore=6,
+            spaceAfter=4
+        )
+        estilo_enunciado = ParagraphStyle(
+            'Enunciado',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=tam_enunciado,
+            leading=leading_enunciado,
+            alignment=TA_LEFT if is_adaptada else TA_JUSTIFY,
+            spaceAfter=6
+        )
+        estilo_opcao = ParagraphStyle(
+            'Opcao',
+            parent=styles['Normal'],
+            fontName='Helvetica',
+            fontSize=tam_opcao,
+            leading=tam_opcao + 4,
+            leftIndent=14,
+            spaceAfter=4 if is_adaptada else 3
+        )
 
-        pdf.setFont("Helvetica", 10)
-        pdf.drawString(50, y, f"Template: {template.nome}")
-        pdf.drawString(350, y, f"Semestre: {avaliacao.semestre}")
-        y -= 15
-        pdf.drawString(50, y, f"Curso: {avaliacao.curso.nome}")
-        pdf.drawString(350, y, f"Data da Prova: {avaliacao.data_avaliacao.strftime('%d/%m/%Y')}")
-        y -= 15
-        pdf.drawString(50, y, f"Disciplina: {avaliacao.disciplina.nome}")
-        pdf.drawString(350, y, f"Docente: {avaliacao.autor.nome}")
-        y -= 15
-        pdf.drawString(50, y, f"Valor Total: {avaliacao.valor} pontos")
-        y -= 20
-        pdf.line(50, y, largura - 50, y)
-        y -= 25
-        
-        pdf.setFont("Helvetica-Bold", 11)
-        pdf.drawString(50, y, "QUESTÕES DA AVALIAÇÃO:")
-        y -= 20
+        elementos = []
 
+        largura_util = A4[0] - 3.6 * cm
+        data_formatada = avaliacao.data_avaliacao.strftime('%d/%m/%Y')
+        valor_formatado = f"{avaliacao.valor:.1f}".replace('.', ',')
+
+        cabecalho_dados = [
+            [
+                Paragraph(
+                    f"{titulo_prova}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
+                    estilo_instituicao
+                ),
+                '', ''
+            ],
+            [
+                Paragraph(f"{subtitulo_modalidade} • Modelo: {template.nome}", estilo_subtitulo),
+                '', ''
+            ],
+            [
+                Paragraph(f"<b>Curso:</b> {avaliacao.curso.nome}", estilo_celula),
+                Paragraph(f"<b>Semestre:</b> {avaliacao.semestre}", estilo_celula),
+                Paragraph(f"<b>Data:</b> {data_formatada}", estilo_celula)
+            ],
+            [
+                Paragraph(f"<b>Disciplina:</b> {avaliacao.disciplina.nome}", estilo_celula),
+                Paragraph(f"<b>Docente:</b> {avaliacao.autor.nome}", estilo_celula),
+                Paragraph(f"<b>Valor:</b> {valor_formatado} pts", estilo_celula)
+            ],
+            [
+                Paragraph("<b>Estudante:</b> ____________________________________", estilo_celula),
+                Paragraph("<b>Matrícula:</b> _______________", estilo_celula),
+                Paragraph("<b>Nota:</b> _________", estilo_celula)
+            ]
+        ]
+
+        tabela_cabecalho = Table(
+            cabecalho_dados,
+            colWidths=[largura_util * 0.50, largura_util * 0.28, largura_util * 0.22]
+        )
+        tabela_cabecalho.setStyle(TableStyle([
+            ('SPAN', (0, 0), (2, 0)),
+            ('SPAN', (0, 1), (2, 1)),
+            ('BACKGROUND', (0, 0), (2, 1), colors.HexColor('#f1f5f9')),
+            ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#334155')),
+            ('INNERGRID', (0, 2), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
+            ('LINEBELOW', (0, 1), (2, 1), 1, colors.HexColor('#334155')),
+            ('TOPPADDING', (0, 0), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ]))
+        elementos.append(tabela_cabecalho)
+        elementos.append(Spacer(1, 0.3 * cm))
+
+        extras_instrucao = []
+        if is_segunda_chamada:
+            extras_instrucao.append("Aplicação vinculada a requerimento deferido de Segunda Chamada.")
+        if is_adaptada:
+            extras_instrucao.append("Instrumento formatado com fonte ampliada e espaçamento adaptado.")
+
+        instrucoes_texto = (
+            "<b>Instruções:</b> Leia atentamente cada questão antes de responder. "
+            "Questões objetivas possuem apenas uma alternativa correta e não permitem rasuras. "
+            "Respostas discursivas devem ser redigidas com caneta esferográfica azul ou preta. "
+            + " ".join(extras_instrucao)
+        )
+        tabela_instrucoes = Table(
+            [[Paragraph(instrucoes_texto, estilo_instrucoes)]],
+            colWidths=[largura_util]
+        )
+        tabela_instrucoes.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
+            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+            ('TOPPADDING', (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ]))
+        elementos.append(tabela_instrucoes)
+        elementos.append(Spacer(1, 0.5 * cm))
+
+        letras = ['A', 'B', 'C', 'D', 'E', 'F']
         for idx, aq in enumerate(avaliacao.questoes, start=1):
-            if y < 80:
-                pdf.showPage()
-                y = altura - 50
-
             q = aq.questao
-            pdf.setFont("Helvetica-Bold", 10)
-            pdf.drawString(50, y, f"Questão {idx} ({aq.valor_questao} pts) - [{q.tipo.upper()}]:")
-            y -= 15
+            nota_q = f"{aq.valor_questao:.1f}".replace('.', ',')
+            bloco_questao = []
 
-            pdf.setFont("Helvetica", 9)
-            pdf.drawString(60, y, f"{q.descricao}")
-            y -= 15
+            bloco_questao.append(
+                Paragraph(f"QUESTÃO {idx:02d} ({nota_q} pontos)", estilo_questao_titulo)
+            )
+            enunciado_html = q.descricao.replace('\n', '<br/>')
+            bloco_questao.append(Paragraph(enunciado_html, estilo_enunciado))
 
             if q.tipo == 'multipla_escolha':
-                letras = ['A', 'B', 'C', 'D', 'E', 'F']
                 for op_idx, op in enumerate(q.opcoes):
                     letra = letras[op_idx] if op_idx < len(letras) else '-'
-                    pdf.drawString(70, y, f"({letra}) {op.texto}")
-                    y -= 12
+                    if is_gabarito and op.correta:
+                        texto_op = f"<b><font color='#15803d'>({letra}) {op.texto} [CORRETA]</font></b>"
+                    else:
+                        texto_op = f"<b>({letra})</b> {op.texto}"
+                    bloco_questao.append(Paragraph(texto_op, estilo_opcao))
             else:
-                y -= 30
+                if is_gabarito:
+                    bloco_questao.append(
+                        Paragraph(
+                            "<i><font color='#475569'>[Questão discursiva — correção conforme critérios do docente]</font></i>",
+                            estilo_opcao
+                        )
+                    )
+                else:
+                    qtd_linhas = 6 if is_adaptada else 5
+                    altura_linha = 0.75 * cm if is_adaptada else 0.65 * cm
+                    linhas_resposta = [[''] for _ in range(qtd_linhas)]
+                    tabela_linhas = Table(
+                        linhas_resposta,
+                        colWidths=[largura_util],
+                        rowHeights=[altura_linha] * qtd_linhas
+                    )
+                    tabela_linhas.setStyle(TableStyle([
+                        ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
+                    ]))
+                    bloco_questao.append(Spacer(1, 0.1 * cm))
+                    bloco_questao.append(tabela_linhas)
 
-            y -= 10
+            bloco_questao.append(Spacer(1, 0.45 * cm))
+            elementos.append(KeepTogether(bloco_questao))
 
-        pdf.save()
+        def desenhar_rodape(canvas_obj, doc_obj):
+            canvas_obj.saveState()
+            canvas_obj.setFont('Helvetica', 8)
+            canvas_obj.setFillColor(colors.HexColor('#64748b'))
+            canvas_obj.drawString(
+                1.8 * cm,
+                1.1 * cm,
+                f"{avaliacao.disciplina.nome} • {avaliacao.tipo} ({avaliacao.semestre})"
+            )
+            canvas_obj.drawRightString(A4[0] - 1.8 * cm, 1.1 * cm, f"Página {doc_obj.page}")
+            canvas_obj.restoreState()
+
+        doc.build(elementos, onFirstPage=desenhar_rodape, onLaterPages=desenhar_rodape)
         buffer.seek(0)
 
         filename = f"avaliacao_{avaliacao.id}_{template.nome_arquivo}.pdf"

@@ -173,7 +173,7 @@ class UserService:
         paginated = Usuario.query.paginate(page=page, per_page=size, error_out=False)
         return {
             "items": [
-                {"id": u.id, "nome": u.nome, "email": u.email, "tipo": u.tipo}
+                UserService._serialize_user(u, include_relations=True)
                 for u in paginated.items
             ],
             "total": paginated.total,
