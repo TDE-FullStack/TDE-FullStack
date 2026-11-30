@@ -1,4 +1,5 @@
 import io
+from xml.sax.saxutils import escape
 from flask import send_file
 from reportlab.lib.pagesizes import A4
 from reportlab.lib import colors
@@ -11,6 +12,12 @@ from app.models.avaliacao import TemplateAvaliacao, Avaliacao
 from app.models.usuario import Usuario
 
 class TemplateService:
+    @staticmethod
+    def _escape_text(value):
+        if value is None:
+            return ''
+        return escape(str(value))
+
     @staticmethod
     def _serialize_template(t):
         return {
@@ -196,26 +203,27 @@ class TemplateService:
         data_formatada = avaliacao.data_avaliacao.strftime('%d/%m/%Y')
         valor_formatado = f"{avaliacao.valor:.1f}".replace('.', ',')
 
+        esc = TemplateService._escape_text
         cabecalho_dados = [
             [
                 Paragraph(
-                    f"{titulo_prova}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
+                    f"{esc(titulo_prova)}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
                     estilo_instituicao
                 ),
                 '', ''
             ],
             [
-                Paragraph(f"{subtitulo_modalidade} • Modelo: {template.nome}", estilo_subtitulo),
+                Paragraph(f"{esc(subtitulo_modalidade)} • Modelo: {esc(template.nome)}", estilo_subtitulo),
                 '', ''
             ],
             [
-                Paragraph(f"<b>Curso:</b> {avaliacao.curso.nome}", estilo_celula),
-                Paragraph(f"<b>Semestre:</b> {avaliacao.semestre}", estilo_celula),
+                Paragraph(f"<b>Curso:</b> {esc(avaliacao.curso.nome)}", estilo_celula),
+                Paragraph(f"<b>Semestre:</b> {esc(avaliacao.semestre)}", estilo_celula),
                 Paragraph(f"<b>Data:</b> {data_formatada}", estilo_celula)
             ],
             [
-                Paragraph(f"<b>Disciplina:</b> {avaliacao.disciplina.nome}", estilo_celula),
-                Paragraph(f"<b>Docente:</b> {avaliacao.autor.nome}", estilo_celula),
+                Paragraph(f"<b>Disciplina:</b> {esc(avaliacao.disciplina.nome)}", estilo_celula),
+                Paragraph(f"<b>Docente:</b> {esc(avaliacao.autor.nome)}", estilo_celula),
                 Paragraph(f"<b>Valor:</b> {valor_formatado} pts", estilo_celula)
             ],
             [
@@ -281,16 +289,17 @@ class TemplateService:
             bloco_questao.append(
                 Paragraph(f"QUESTÃO {idx:02d} ({nota_q} pontos)", estilo_questao_titulo)
             )
-            enunciado_html = q.descricao.replace('\n', '<br/>')
+            enunciado_html = esc(q.descricao).replace('\n', '<br/>')
             bloco_questao.append(Paragraph(enunciado_html, estilo_enunciado))
 
             if q.tipo == 'multipla_escolha':
                 for op_idx, op in enumerate(q.opcoes):
                     letra = letras[op_idx] if op_idx < len(letras) else '-'
+                    texto_opcao = esc(op.texto)
                     if is_gabarito and op.correta:
-                        texto_op = f"<b><font color='#15803d'>({letra}) {op.texto} [CORRETA]</font></b>"
+                        texto_op = f"<b><font color='#15803d'>({letra}) {texto_opcao} [CORRETA]</font></b>"
                     else:
-                        texto_op = f"<b>({letra})</b> {op.texto}"
+                        texto_op = f"<b>({letra})</b> {texto_opcao}"
                     bloco_questao.append(Paragraph(texto_op, estilo_opcao))
             else:
                 if is_gabarito:
