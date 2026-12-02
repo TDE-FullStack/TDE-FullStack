@@ -1,5 +1,5 @@
 from app import db
-from datetime import datetime
+from datetime import datetime, timezone
 
 class TemplateAvaliacao(db.Model):
     __tablename__ = 'templates_avaliacao'
@@ -30,7 +30,11 @@ class Avaliacao(db.Model):
     
     semestre = db.Column(db.String(20), nullable=False)
     data_avaliacao = db.Column(db.Date, nullable=False)
-    data_elaboracao = db.Column(db.Date, default=datetime.utcnow, nullable=False)
+    data_elaboracao = db.Column(
+        db.Date,
+        default=lambda: datetime.now(timezone.utc).date(),
+        nullable=False
+    )
     tipo = db.Column(db.String(50), nullable=False)
     
     valor = db.Column(db.Float, nullable=False)
