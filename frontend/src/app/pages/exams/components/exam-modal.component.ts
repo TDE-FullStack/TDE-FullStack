@@ -1,5 +1,5 @@
 import { Component, inject, input, output, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DecimalPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Curso, Disciplina, Questao } from '../../../models/api.models';
 import { QuestionService } from '../../../core/services/question.service';
@@ -19,126 +19,140 @@ export interface QuestaoSelecionada {
 @Component({
   selector: 'app-exam-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [NgClass, DecimalPipe, FormsModule],
   template: `
-    <div *ngIf="isOpen()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
-      <div class="bg-white w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
-        <div class="px-7 pt-6 pb-4 flex items-start justify-between border-b border-slate-100 shrink-0">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Gerador de Provas</span>
-            <h3 class="text-lg font-bold text-slate-900 mt-0.5">Nova Avaliação</h3>
-          </div>
-          <button type="button" (click)="close.emit()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer">✕</button>
-        </div>
-        
-        <form id="formAvaliacao" (ngSubmit)="submeter()" class="p-7 space-y-5 overflow-y-auto">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    @if (isOpen()) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+        <div class="bg-white w-full max-w-3xl max-h-[92vh] flex flex-col rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+          <div class="px-7 pt-6 pb-4 flex items-start justify-between border-b border-slate-100 shrink-0">
             <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Curso *</label>
-              <select [(ngModel)]="cursoId" (ngModelChange)="onCursoChange()" name="cursoId" required
-                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
-                <option [ngValue]="0" disabled>Selecione o curso</option>
-                <option *ngFor="let c of cursos()" [ngValue]="c.id">{{ c.nome }}</option>
-              </select>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Gerador de Provas</span>
+              <h3 class="text-lg font-bold text-slate-900 mt-0.5">Nova Avaliação</h3>
             </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Disciplina *</label>
-              <select [(ngModel)]="disciplinaId" (ngModelChange)="onDisciplinaChange()" name="disciplinaId" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
-                <option [ngValue]="0" disabled>Selecione a disciplina</option>
-                <option *ngFor="let d of disciplinasFiltradas()" [ngValue]="d.id">{{ d.nome }}</option>
-              </select>
-            </div>
+            <button type="button" (click)="close.emit()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer">✕</button>
           </div>
           
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Tipo de Avaliação *</label>
-              <select [(ngModel)]="tipo" name="tipo" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
-                <option *ngFor="let t of tiposAvaliacao" [value]="t">{{ t }}</option>
-              </select>
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Semestre *</label>
-              <input type="text" [(ngModel)]="semestre" name="semestre" required placeholder="Ex: 2026.2" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
-            </div>
-
-            <div>
-              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data da Aplicação *</label>
-              <input type="date" [(ngModel)]="dataAvaliacao" name="dataAvaliacao" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
-            </div>
-          </div>
-          
-          <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-            <div class="flex items-center gap-6 text-xs">
+          <form id="formAvaliacao" (ngSubmit)="submeter()" class="p-7 space-y-5 overflow-y-auto">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <span class="text-slate-400 block">Valor Total</span>
-                <strong class="text-base font-bold text-blue-600">{{ getValorTotal() | number:'1.1-2' }} pts</strong>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Curso *</label>
+                <select [(ngModel)]="cursoId" (ngModelChange)="onCursoChange()" name="cursoId" required
+                  class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
+                  <option [ngValue]="0" disabled>Selecione o curso</option>
+                  @for (c of cursos(); track c.id) {
+                    <option [ngValue]="c.id">{{ c.nome }}</option>
+                  }
+                </select>
               </div>
+
               <div>
-                <span class="text-slate-400 block">Objetivas</span>
-                <strong class="text-sm font-bold text-slate-800">{{ getQtdObjetivas() }}</strong>
-              </div>
-              <div>
-                <span class="text-slate-400 block">Discursivas</span>
-                <strong class="text-sm font-bold text-slate-800">{{ getQtdAbertas() }}</strong>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Disciplina *</label>
+                <select [(ngModel)]="disciplinaId" (ngModelChange)="onDisciplinaChange()" name="disciplinaId" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
+                  <option [ngValue]="0" disabled>Selecione a disciplina</option>
+                  @for (d of disciplinasFiltradas(); track d.id) {
+                    <option [ngValue]="d.id">{{ d.nome }}</option>
+                  }
+                </select>
               </div>
             </div>
+            
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Tipo de Avaliação *</label>
+                <select [(ngModel)]="tipo" name="tipo" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white focus:outline-none focus:border-blue-600">
+                  @for (t of tiposAvaliacao; track t) {
+                    <option [value]="t">{{ t }}</option>
+                  }
+                </select>
+              </div>
 
-            <button type="button" (click)="distribuirNotasIguais()" [disabled]="selecionadas().size === 0" class="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:opacity-40 cursor-pointer">
-              Distribuir 10 pts igualmente
-            </button>
-          </div>
-          
-          <div class="space-y-2.5">
-            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
-              Selecione as Questões e Defina a Pontuação *
-            </label>
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Semestre *</label>
+                <input type="text" [(ngModel)]="semestre" name="semestre" required placeholder="Ex: 2026.2" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
+              </div>
 
-            <div *ngIf="!disciplinaId" class="text-xs text-slate-400 bg-slate-50 rounded-xl p-6 text-center border border-dashed border-slate-200">
-              Selecione uma disciplina acima para carregar as questões disponíveis.
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Data da Aplicação *</label>
+                <input type="date" [(ngModel)]="dataAvaliacao" name="dataAvaliacao" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
+              </div>
             </div>
-
-            <div *ngIf="disciplinaId && questoesDisponiveis().length === 0" class="text-xs text-slate-400 bg-slate-50 rounded-xl p-6 text-center border border-dashed border-slate-200">
-              Nenhuma questão cadastrada para esta disciplina. Cadastre questões primeiro no Banco de Questões.
-            </div>
-
-            <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
-              <div *ngFor="let q of questoesDisponiveis()" [ngClass]="isSelecionada(q.id) ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-white'" class="border rounded-xl p-3.5 flex items-center justify-between gap-3 transition">
-                <label class="flex items-start gap-3 cursor-pointer flex-1">
-                  <input type="checkbox" [checked]="isSelecionada(q.id)" (change)="toggleQuestao(q)" class="mt-0.5 w-4 h-4 text-blue-600 rounded cursor-pointer" />
-                  <div class="space-y-1 text-xs">
-                    <div class="flex items-center gap-2">
-                      <span class="font-mono text-slate-400">#{{ q.id }}</span>
-                      <span class="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">
-                        {{ q.tipo === 'multipla_escolha' ? 'Múltipla Escolha' : 'Aberta' }}
-                      </span>
-                      <span class="text-[10px] text-slate-400 capitalize">{{ q.dificuldade }}</span>
-                    </div>
-                    <p class="text-slate-700 line-clamp-2">{{ q.descricao }}</p>
-                  </div>
-                </label>
-
-                <div *ngIf="isSelecionada(q.id)" class="flex items-center gap-1.5 shrink-0">
-                  <input type="number" step="0.5" min="0.5" [ngModel]="getNota(q.id)" (ngModelChange)="setNota(q.id, $event)" [name]="'nota_' + q.id" required class="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs text-right font-semibold bg-white focus:outline-none focus:border-blue-600" />
-                  <span class="text-xs text-slate-400">pts</span>
+            
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+              <div class="flex items-center gap-6 text-xs">
+                <div>
+                  <span class="text-slate-400 block">Valor Total</span>
+                  <strong class="text-base font-bold text-blue-600">{{ getValorTotal() | number:'1.1-2' }} pts</strong>
+                </div>
+                <div>
+                  <span class="text-slate-400 block">Objetivas</span>
+                  <strong class="text-sm font-bold text-slate-800">{{ getQtdObjetivas() }}</strong>
+                </div>
+                <div>
+                  <span class="text-slate-400 block">Discursivas</span>
+                  <strong class="text-sm font-bold text-slate-800">{{ getQtdAbertas() }}</strong>
                 </div>
               </div>
-            </div>
-          </div>
-        </form>
 
-        <div class="px-7 py-4 flex items-center justify-between border-t border-slate-100 bg-slate-50/50 shrink-0">
-          <button type="button" (click)="close.emit()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-2 rounded-xl hover:bg-slate-100 transition cursor-pointer">
-            Cancelar
-          </button>
-          <button type="submit" form="formAvaliacao" [disabled]="selecionadas().size === 0 || !disciplinaId" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer">
-            Gerar Avaliação
-          </button>
+              <button type="button" (click)="distribuirNotasIguais()" [disabled]="selecionadas().size === 0" class="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:opacity-40 cursor-pointer">
+                Distribuir 10 pts igualmente
+              </button>
+            </div>
+            
+            <div class="space-y-2.5">
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                Selecione as Questões e Defina a Pontuação *
+              </label>
+
+              @if (!disciplinaId) {
+                <div class="text-xs text-slate-400 bg-slate-50 rounded-xl p-6 text-center border border-dashed border-slate-200">
+                  Selecione uma disciplina acima para carregar as questões disponíveis.
+                </div>
+              } @else if (questoesDisponiveis().length === 0) {
+                <div class="text-xs text-slate-400 bg-slate-50 rounded-xl p-6 text-center border border-dashed border-slate-200">
+                  Nenhuma questão cadastrada para esta disciplina. Cadastre questões primeiro no Banco de Questões.
+                </div>
+              }
+
+              <div class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                @for (q of questoesDisponiveis(); track q.id) {
+                  <div [ngClass]="isSelecionada(q.id) ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-white'" class="border rounded-xl p-3.5 flex items-center justify-between gap-3 transition">
+                    <label class="flex items-start gap-3 cursor-pointer flex-1">
+                      <input type="checkbox" [checked]="isSelecionada(q.id)" (change)="toggleQuestao(q)" class="mt-0.5 w-4 h-4 text-blue-600 rounded cursor-pointer" />
+                      <div class="space-y-1 text-xs">
+                        <div class="flex items-center gap-2">
+                          <span class="font-mono text-slate-400">#{{ q.id }}</span>
+                          <span class="font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[10px]">
+                            {{ q.tipo === 'multipla_escolha' ? 'Múltipla Escolha' : 'Aberta' }}
+                          </span>
+                          <span class="text-[10px] text-slate-400 capitalize">{{ q.dificuldade }}</span>
+                        </div>
+                        <p class="text-slate-700 line-clamp-2">{{ q.descricao }}</p>
+                      </div>
+                    </label>
+
+                    @if (isSelecionada(q.id)) {
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <input type="number" step="0.5" min="0.5" [ngModel]="getNota(q.id)" (ngModelChange)="setNota(q.id, $event)" [name]="'nota_' + q.id" required class="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs text-right font-semibold bg-white focus:outline-none focus:border-blue-600" />
+                        <span class="text-xs text-slate-400">pts</span>
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          </form>
+
+          <div class="px-7 py-4 flex items-center justify-between border-t border-slate-100 bg-slate-50/50 shrink-0">
+            <button type="button" (click)="close.emit()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-2 rounded-xl hover:bg-slate-100 transition cursor-pointer">
+              Cancelar
+            </button>
+            <button type="submit" form="formAvaliacao" [disabled]="selecionadas().size === 0 || !disciplinaId" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer">
+              Gerar Avaliação
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    }
   `
 })
 export class ExamModalComponent {

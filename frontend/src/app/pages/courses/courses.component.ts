@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -13,7 +12,6 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
   selector: 'app-courses',
   standalone: true,
   imports: [
-    CommonModule,
     CourseSidebarComponent,
     DisciplineTableComponent,
     AcademicDrawersComponent
@@ -27,19 +25,21 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
           <p class="text-xs text-slate-500 mt-1">Selecione um curso à esquerda para filtrar ou gerenciar suas disciplinas.</p>
         </div>
 
-        <div *ngIf="authService.isAdmin()" class="flex items-center gap-2.5">
-          <button (click)="abrirDrawerCurso()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            + Novo Curso
-          </button>
-          <button (click)="abrirDrawerDisciplina()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            + Nova Disciplina
-          </button>
-        </div>
+        @if (authService.isAdmin()) {
+          <div class="flex items-center gap-2.5">
+            <button (click)="abrirDrawerCurso()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              + Novo Curso
+            </button>
+            <button (click)="abrirDrawerDisciplina()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              + Nova Disciplina
+            </button>
+          </div>
+        }
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-4">
-          <ng-container *ngIf="!loadingCursos(); else skeletonSidebar">
+          @if (!loadingCursos()) {
             <app-course-sidebar
               [cursos]="cursos()"
               [disciplinas]="disciplinas()"
@@ -49,18 +49,18 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
               (editCurso)="editarCurso($event)"
               (deleteCurso)="excluirCurso($event)"
             />
-          </ng-container>
-
-          <ng-template #skeletonSidebar>
+          } @else {
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 animate-pulse">
               <div class="h-4 w-24 bg-slate-200 rounded mb-4"></div>
-              <div *ngFor="let i of [1, 2, 3, 4]" class="h-11 bg-slate-100 rounded-xl"></div>
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="h-11 bg-slate-100 rounded-xl"></div>
+              }
             </div>
-          </ng-template>
+          }
         </div>
 
         <div class="lg:col-span-8">
-          <ng-container *ngIf="!loadingDisciplinas(); else skeletonTable">
+          @if (!loadingDisciplinas()) {
             <app-discipline-table
               [titulo]="cursoSelecionadoNome()"
               [disciplinas]="disciplinasFiltradas()"
@@ -72,19 +72,19 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
               (editDisciplina)="editarDisciplina($event)"
               (deleteDisciplina)="excluirDisciplina($event)"
             />
-          </ng-container>
-
-          <ng-template #skeletonTable>
+          } @else {
             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 animate-pulse">
               <div class="flex items-center justify-between">
                 <div class="h-5 w-44 bg-slate-200 rounded"></div>
                 <div class="h-8 w-52 bg-slate-100 rounded-xl"></div>
               </div>
               <div class="space-y-2.5 pt-2">
-                <div *ngFor="let i of [1, 2, 3, 4, 5]" class="h-12 bg-slate-100 rounded-xl"></div>
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <div class="h-12 bg-slate-100 rounded-xl"></div>
+                }
               </div>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
     </div>

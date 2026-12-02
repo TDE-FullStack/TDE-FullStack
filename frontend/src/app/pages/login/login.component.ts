@@ -1,5 +1,4 @@
 import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -7,16 +6,18 @@ import { AuthService } from '../../core/services/auth.service';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   template: `
     <div class="min-h-screen flex items-center justify-center p-4">
       <div class="w-full max-w-md bg-white rounded-xl shadow-md p-8 border border-slate-200">
         <h2 class="text-2xl font-bold text-slate-900">Gestão de Avaliações</h2>
         <p class="text-sm text-slate-500 mt-1 mb-6">Acesse o sistema com suas credenciais</p>
 
-        <div *ngIf="errorMessage" class="bg-red-50 border border-red-400 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
-          {{ errorMessage }}
-        </div>
+        @if (errorMessage) {
+          <div class="bg-red-50 border border-red-400 text-red-700 px-4 py-3 rounded-lg text-sm mb-4">
+            {{ errorMessage }}
+          </div>
+        }
 
         <form (ngSubmit)="onSubmit()" class="space-y-4">
           <div>

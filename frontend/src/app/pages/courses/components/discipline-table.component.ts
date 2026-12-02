@@ -1,12 +1,12 @@
 import { Component, input, output } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Curso, Disciplina } from '../../../models/api.models';
 
 @Component({
   selector: 'app-discipline-table',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [NgClass, FormsModule],
   template: `
     <section class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -25,47 +25,59 @@ import { Curso, Disciplina } from '../../../models/api.models';
           <thead>
             <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400 bg-slate-50/40">
               <th class="py-3.5 px-6">Disciplina</th>
-              <th *ngIf="mostrarColunaCurso()" class="py-3.5 px-4">Curso</th>
+              @if (mostrarColunaCurso()) {
+                <th class="py-3.5 px-4">Curso</th>
+              }
               <th class="py-3.5 px-4">Carga</th>
               <th class="py-3.5 px-4">Turno</th>
-              <th *ngIf="isAdmin()" class="py-3.5 px-6 text-right">Ações</th>
+              @if (isAdmin()) {
+                <th class="py-3.5 px-6 text-right">Ações</th>
+              }
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr *ngFor="let d of disciplinas()" class="hover:bg-blue-50/30 transition">
-              <td class="py-4 px-6">
-                <div class="font-semibold text-slate-900">{{ d.nome }}</div>
-                <div *ngIf="d.descricao" class="text-xs text-slate-500 mt-0.5 line-clamp-1">{{ d.descricao }}</div>
-              </td>
-              <td *ngIf="mostrarColunaCurso()" class="py-4 px-4 text-xs font-medium text-slate-600">
-                {{ getCursoNome(d.curso_id) }}
-              </td>
-              <td class="py-4 px-4 font-semibold text-xs text-slate-700">
-                {{ d.carga_horaria }}h
-              </td>
-              <td class="py-4 px-4">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
-                  [ngClass]="d.turno === 'Noturno'
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'bg-amber-50 text-amber-700'">
-                  {{ d.turno }}
-                </span>
-              </td>
-              <td *ngIf="isAdmin()" class="py-4 px-6 text-right space-x-3 text-xs font-semibold">
-                <button (click)="editDisciplina.emit(d)" class="text-blue-600 hover:text-blue-800 cursor-pointer">
-                  Editar
-                </button>
-                <button (click)="deleteDisciplina.emit(d.id)" class="text-rose-500 hover:text-rose-700 cursor-pointer">
-                  Excluir
-                </button>
-              </td>
-            </tr>
-
-            <tr *ngIf="disciplinas().length === 0">
-              <td colspan="5" class="py-12 text-center text-xs text-slate-400">
-                Nenhuma disciplina encontrada para este filtro.
-              </td>
-            </tr>
+            @for (d of disciplinas(); track d.id) {
+              <tr class="hover:bg-blue-50/30 transition">
+                <td class="py-4 px-6">
+                  <div class="font-semibold text-slate-900">{{ d.nome }}</div>
+                  @if (d.descricao) {
+                    <div class="text-xs text-slate-500 mt-0.5 line-clamp-1">{{ d.descricao }}</div>
+                  }
+                </td>
+                @if (mostrarColunaCurso()) {
+                  <td class="py-4 px-4 text-xs font-medium text-slate-600">
+                    {{ getCursoNome(d.curso_id) }}
+                  </td>
+                }
+                <td class="py-4 px-4 font-semibold text-xs text-slate-700">
+                  {{ d.carga_horaria }}h
+                </td>
+                <td class="py-4 px-4">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                    [ngClass]="d.turno === 'Noturno'
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'bg-amber-50 text-amber-700'">
+                    {{ d.turno }}
+                  </span>
+                </td>
+                @if (isAdmin()) {
+                  <td class="py-4 px-6 text-right space-x-3 text-xs font-semibold">
+                    <button (click)="editDisciplina.emit(d)" class="text-blue-600 hover:text-blue-800 cursor-pointer">
+                      Editar
+                    </button>
+                    <button (click)="deleteDisciplina.emit(d.id)" class="text-rose-500 hover:text-rose-700 cursor-pointer">
+                      Excluir
+                    </button>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="5" class="py-12 text-center text-xs text-slate-400">
+                  Nenhuma disciplina encontrada para este filtro.
+                </td>
+              </tr>
+            }
           </tbody>
         </table>
       </div>

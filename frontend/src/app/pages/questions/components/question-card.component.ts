@@ -1,11 +1,11 @@
 import { Component, input, output } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { Questao } from '../../../models/api.models';
 
 @Component({
   selector: 'app-question-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [NgClass],
   template: `
     <article class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs hover:border-slate-300 transition space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -33,31 +33,39 @@ import { Questao } from '../../../models/api.models';
           </span>
         </div>
 
-        <div *ngIf="canEdit()" class="flex items-center gap-3 text-xs font-semibold">
-          <button (click)="edit.emit(questao())" class="text-blue-600 hover:text-blue-800 cursor-pointer">
-            Editar
-          </button>
-          <button (click)="delete.emit(questao().id)" class="text-rose-500 hover:text-rose-700 cursor-pointer">
-            Excluir
-          </button>
-        </div>
+        @if (canEdit()) {
+          <div class="flex items-center gap-3 text-xs font-semibold">
+            <button (click)="edit.emit(questao())" class="text-blue-600 hover:text-blue-800 cursor-pointer">
+              Editar
+            </button>
+            <button (click)="delete.emit(questao().id)" class="text-rose-500 hover:text-rose-700 cursor-pointer">
+              Excluir
+            </button>
+          </div>
+        }
       </div>
       
       <p class="text-sm text-slate-800 leading-relaxed whitespace-pre-line">
         {{ questao().descricao }}
       </p>
       
-      <div *ngIf="questao().tipo === 'multipla_escolha' && questao().opcoes?.length" class="pt-2 space-y-2">
-        <div *ngFor="let op of questao().opcoes; let i = index" [ngClass]="op.correta ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950' : 'bg-slate-50/70 border-slate-200/70 text-slate-700'" class="px-3.5 py-2 rounded-xl border text-xs flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <span class="font-bold uppercase text-slate-400">{{ getLetra(i) }})</span>
-            <span>{{ op.texto }}</span>
-          </div>
-          <span *ngIf="op.correta" class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full shrink-0">
-            Correta
-          </span>
+      @if (questao().tipo === 'multipla_escolha' && questao().opcoes?.length) {
+        <div class="pt-2 space-y-2">
+          @for (op of questao().opcoes || []; track op.id ?? $index; let i = $index) {
+            <div [ngClass]="op.correta ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950' : 'bg-slate-50/70 border-slate-200/70 text-slate-700'" class="px-3.5 py-2 rounded-xl border text-xs flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5">
+                <span class="font-bold uppercase text-slate-400">{{ getLetra(i) }})</span>
+                <span>{{ op.texto }}</span>
+              </div>
+              @if (op.correta) {
+                <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full shrink-0">
+                  Correta
+                </span>
+              }
+            </div>
+          }
         </div>
-      </div>
+      }
     </article>
   `
 })

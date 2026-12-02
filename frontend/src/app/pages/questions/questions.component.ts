@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { QuestionService } from '../../core/services/question.service';
@@ -13,7 +12,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
 @Component({
   selector: 'app-questions',
   standalone: true,
-  imports: [CommonModule, FormsModule, QuestionCardComponent, QuestionModalComponent],
+  imports: [FormsModule, QuestionCardComponent, QuestionModalComponent],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
@@ -23,9 +22,11 @@ import { QuestionModalComponent } from './components/question-modal.component';
           <p class="text-xs text-slate-500 mt-1">Gerencie questões objetivas e discursivas por disciplina e nível de dificuldade.</p>
         </div>
 
-        <button *ngIf="!authService.isAdmin()" (click)="abrirModalNovo()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto disabled:opacity-50 disabled:cursor-not-allowed">
-          + Nova Questão
-        </button>
+        @if (!authService.isAdmin()) {
+          <button (click)="abrirModalNovo()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer self-start sm:self-auto disabled:opacity-50 disabled:cursor-not-allowed">
+            + Nova Questão
+          </button>
+        }
       </div>
       
       <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
@@ -40,7 +41,9 @@ import { QuestionModalComponent } from './components/question-modal.component';
 
           <select [(ngModel)]="filtroDisciplinaId" (ngModelChange)="aplicarFiltros()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
             <option [ngValue]="null">Todas as disciplinas</option>
-            <option *ngFor="let d of disciplinas()" [ngValue]="d.id">{{ d.nome }}</option>
+            @for (d of disciplinas(); track d.id) {
+              <option [ngValue]="d.id">{{ d.nome }}</option>
+            }
           </select>
 
           <select [(ngModel)]="filtroTipo" (ngModelChange)="aplicarFiltros()" class="px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
@@ -61,60 +64,70 @@ import { QuestionModalComponent } from './components/question-modal.component';
           <span>
             {{ loadingQuestoes() ? 'Carregando questões...' : totalQuestoes() + ' questão(ões) encontrada(s)' }}
           </span>
-          <span *ngIf="!loadingQuestoes() && totalPages() > 1">
-            Página {{ page() }} de {{ totalPages() }}
-          </span>
+          @if (!loadingQuestoes() && totalPages() > 1) {
+            <span>
+              Página {{ page() }} de {{ totalPages() }}
+            </span>
+          }
         </div>
       </div>
       
-      <div *ngIf="loadingQuestoes()" class="space-y-4">
-        <div *ngFor="let i of [1, 2, 3]" class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <div class="h-5 w-28 bg-slate-200 rounded-full"></div>
-              <div class="h-5 w-20 bg-slate-100 rounded-full"></div>
+      @if (loadingQuestoes()) {
+        <div class="space-y-4">
+          @for (i of [1, 2, 3]; track i) {
+            <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <div class="h-5 w-28 bg-slate-200 rounded-full"></div>
+                  <div class="h-5 w-20 bg-slate-100 rounded-full"></div>
+                </div>
+                <div class="h-6 w-16 bg-slate-100 rounded-lg"></div>
+              </div>
+              <div class="h-4 w-3/4 bg-slate-200 rounded"></div>
+              <div class="h-3.5 w-1/2 bg-slate-100 rounded"></div>
             </div>
-            <div class="h-6 w-16 bg-slate-100 rounded-lg"></div>
+          }
+        </div>
+      } @else {
+        <div class="space-y-4">
+          @for (q of questoes(); track q.id) {
+            <app-question-card
+              [questao]="q"
+              [disciplinaNome]="getDisciplinaNome(q.disciplina_id)"
+              [canEdit]="podeEditar(q)"
+              (edit)="editarQuestao($event)"
+              (delete)="excluirQuestao($event)"
+            />
+          } @empty {
+            <div class="bg-white border border-dashed border-slate-200 rounded-2xl py-16 text-center space-y-2">
+              <p class="text-sm font-semibold text-slate-700">Nenhuma questão encontrada</p>
+              <p class="text-xs text-slate-400">Ajuste os filtros acima ou cadastre uma nova questão para começar.</p>
+            </div>
+          }
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
+            <span class="text-slate-500">
+              Mostrando {{ questoes().length }} de {{ totalQuestoes() }} questões (Página {{ page() }} de {{ totalPages() }})
+            </span>
+            <div class="flex items-center gap-2">
+              <button
+                (click)="mudarPagina(page() - 1)"
+                [disabled]="page() <= 1"
+                class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                <- Anterior
+              </button>
+              <button
+                (click)="mudarPagina(page() + 1)"
+                [disabled]="page() >= totalPages()"
+                class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                Próxima ->
+              </button>
+            </div>
           </div>
-          <div class="h-4 w-3/4 bg-slate-200 rounded"></div>
-          <div class="h-3.5 w-1/2 bg-slate-100 rounded"></div>
-        </div>
-      </div>
-      
-      <div *ngIf="!loadingQuestoes()" class="space-y-4">
-        <app-question-card
-          *ngFor="let q of questoes()"
-          [questao]="q"
-          [disciplinaNome]="getDisciplinaNome(q.disciplina_id)"
-          [canEdit]="podeEditar(q)"
-          (edit)="editarQuestao($event)"
-          (delete)="excluirQuestao($event)"
-        />
-        <div *ngIf="questoes().length === 0" class="bg-white border border-dashed border-slate-200 rounded-2xl py-16 text-center space-y-2">
-          <p class="text-sm font-semibold text-slate-700">Nenhuma questão encontrada</p>
-          <p class="text-xs text-slate-400">Ajuste os filtros acima ou cadastre uma nova questão para começar.</p>
-        </div>
-      </div>
-      
-      <div *ngIf="!loadingQuestoes() && totalPages() > 1" class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
-        <span class="text-slate-500">
-          Mostrando {{ questoes().length }} de {{ totalQuestoes() }} questões (Página {{ page() }} de {{ totalPages() }})
-        </span>
-        <div class="flex items-center gap-2">
-          <button
-            (click)="mudarPagina(page() - 1)"
-            [disabled]="page() <= 1"
-            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
-            <- Anterior
-          </button>
-          <button
-            (click)="mudarPagina(page() + 1)"
-            [disabled]="page() >= totalPages()"
-            class="px-3.5 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
-            Próxima ->
-          </button>
-        </div>
-      </div>
+        }
+      }
     </div>
     
     <app-question-modal
