@@ -176,6 +176,11 @@ def test_create_user_duplicate_email(client, admin_user, regular_user, admin_tok
     assert response.status_code == 400
     assert 'error' in response.get_json()
 
+    data['email'] = '  USER@Example.com  '
+    response = client.post('/api/users', json=data, headers=auth(admin_token))
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
 
 def test_create_user_invalid_tipo(client, admin_user, admin_token):
     """Teste: tipo deve aceitar apenas 'admin' ou 'autor'."""

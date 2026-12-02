@@ -12,6 +12,17 @@ def test_login_success(client):
     assert response.status_code == 200
     assert 'access_token' in response.get_json()
 
+
+def test_login_normalizes_email_case_and_whitespace(client):
+    user = Usuario(email='case@example.com', nome='Case User', tipo='autor')
+    user.set_password('password')
+    db.session.add(user)
+    db.session.commit()
+
+    response = client.post('/api/login', json={'email': '  Case@Example.COM  ', 'senha': 'password'})
+    assert response.status_code == 200
+    assert 'access_token' in response.get_json()
+
 def test_protected_route_without_jwt(client):
     response = client.get('/api/users')
     assert response.status_code == 401

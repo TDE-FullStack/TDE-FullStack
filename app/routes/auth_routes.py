@@ -16,8 +16,9 @@ def login():
     if not isinstance(email, str) or not isinstance(senha, str) or not email.strip() or not senha.strip():
         return jsonify({"error": "Email e senha são obrigatórios"}), 400
 
+    normalized_email = email.strip().lower()
     user = db.session.execute(
-        db.select(Usuario).filter_by(email=email)
+        db.select(Usuario).filter_by(email=normalized_email)
     ).scalar_one_or_none()
     if user and user.check_password(senha):
         token = create_access_token(identity=str(user.id))

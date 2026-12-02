@@ -58,14 +58,18 @@ class UserService:
         if not isinstance(nome, str) or not nome.strip() or len(nome) > MAX_TEXT_LENGTH:
             return {"error": "nome deve ser um texto não vazio de até 255 caracteres"}, 400
 
-        if not isinstance(email, str) or '@' not in email or len(email) > MAX_TEXT_LENGTH:
+        if not isinstance(email, str):
+            return {"error": "email inválido"}, 400
+
+        normalized_email = email.strip().lower()
+        if '@' not in normalized_email or len(normalized_email) > MAX_TEXT_LENGTH:
             return {"error": "email inválido"}, 400
 
         if not isinstance(senha, str) or not senha.strip():
             return {"error": "Senha é obrigatória"}, 400
 
         existing = db.session.execute(
-            db.select(Usuario).filter_by(email=email)
+            db.select(Usuario).filter_by(email=normalized_email)
         ).scalar_one_or_none()
         if existing:
             return {"error": "Email já cadastrado"}, 400
@@ -74,7 +78,7 @@ class UserService:
         # @admin_required aplicado na rota. Não duplicar aqui.
 
         novo_usuario = Usuario(
-            email=email.strip().lower(),
+            email=normalized_email,
             nome=nome.strip(),
             tipo=tipo
         )
@@ -114,8 +118,8 @@ class UserService:
         if not user:
             return {"error": "Usuário não encontrado"}, 404
         
-        has_questoes = hasattr(user, 'questoes') and getattr(user, 'questoes', None)
-        has_avaliacoes = hasattr(user, 'avaliacoes') and getattr(user, 'avaliacoes', None)
+        has_questoes = user.questoes.first() is not None
+        has_avaliacoes = user.avaliacoes.first() is not None
         if has_questoes or has_avaliacoes:
             return {"error": "Não é possível remover usuário com questões ou avaliações cadastradas"}, 400
 
