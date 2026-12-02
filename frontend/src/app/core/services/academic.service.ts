@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { Curso, Disciplina, PaginatedResponse } from '../../models/api.models';
 
 @Injectable({
@@ -8,7 +9,7 @@ import { Curso, Disciplina, PaginatedResponse } from '../../models/api.models';
 })
 export class AcademicService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5001/api';
+  private readonly apiUrl = environment.apiUrl;
   
   getCursos(page = 1, size = 50): Observable<PaginatedResponse<Curso>> {
     const params = new HttpParams().set('page', page).set('size', size);

@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, forkJoin, map, of } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { Questao, PaginatedResponse } from '../../models/api.models';
 
 export interface QuestionFilters {
@@ -18,7 +19,7 @@ export interface QuestionFilters {
 })
 export class QuestionService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:5001/api';
+  private readonly baseUrl = environment.apiUrl;
 
   getQuestoes(filters: QuestionFilters = {}): Observable<PaginatedResponse<Questao>> {
     const fetchParams = new HttpParams()

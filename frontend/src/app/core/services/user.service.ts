@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { PaginatedResponse, Usuario } from '../../models/api.models';
 
 export interface CreateUsuarioPayload {
@@ -25,7 +26,7 @@ export interface ChangePasswordPayload {
 })
 export class UserService {
   private http = inject(HttpClient);
-  private readonly apiUrl = 'http://localhost:5001/api/users';
+  private readonly apiUrl = `${environment.apiUrl}/users`;
 
   getUsers(page = 1, size = 20): Observable<PaginatedResponse<Usuario>> {
     const params = new HttpParams()

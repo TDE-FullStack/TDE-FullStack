@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { PaginatedResponse } from '../../models/api.models';
 
 export interface AvaliacaoQuestaoItem {
@@ -36,7 +37,7 @@ export interface TemplateAvaliacao {
 })
 export class EvaluationService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:5001/api';
+  private readonly baseUrl = environment.apiUrl;
 
   getAvaliacoes(page = 1, size = 50, disciplinaId?: number | null): Observable<PaginatedResponse<Avaliacao>> {
     const params = new HttpParams().set('page', page).set('size', size);
