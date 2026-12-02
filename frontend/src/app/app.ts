@@ -1,5 +1,5 @@
 import { Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { AsyncPipe } from '@angular/common';
 import { RouterOutlet, RouterModule, Router } from '@angular/router';
 import { AuthService } from './core/services/auth.service';
 import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-container.component';
@@ -7,10 +7,10 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, RouterModule, UiFeedbackContainerComponent],
+  imports: [AsyncPipe, RouterOutlet, RouterModule, UiFeedbackContainerComponent],
   template: `
-    <ng-container *ngIf="(authService.currentUser$ | async) as user; else publicLayout">
-      <ng-container *ngIf="!isLoginRoute(); else publicLayout">
+    @if (authService.currentUser$ | async; as user) {
+      @if (!isLoginRoute()) {
         <div class="min-h-screen flex bg-[#F8FAFC]">
           <aside class="w-64 bg-white border-r border-slate-200/80 hidden lg:flex flex-col justify-between fixed inset-y-0 left-0 z-30">
             <div>
@@ -62,20 +62,22 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
                   </nav>
                 </div>
 
-                <div *ngIf="authService.isAdmin()">
-                  <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                    Administração
-                  </p>
-                  <nav class="space-y-1">
-                    <a routerLink="/users" routerLinkActive="bg-blue-50/80 text-blue-600 font-semibold"
-                      class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
-                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                      <span>Usuários & Docentes</span>
-                    </a>
-                  </nav>
-                </div>
+                @if (authService.isAdmin()) {
+                  <div>
+                    <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
+                      Administração
+                    </p>
+                    <nav class="space-y-1">
+                      <a routerLink="/users" routerLinkActive="bg-blue-50/80 text-blue-600 font-semibold"
+                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <span>Usuários & Docentes</span>
+                      </a>
+                    </nav>
+                  </div>
+                }
 
                 <div>
                   <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">
@@ -130,12 +132,12 @@ import { UiFeedbackContainerComponent } from './shared/components/ui-feedback-co
             </main>
           </div>
         </div>
-      </ng-container>
-    </ng-container>
-
-    <ng-template #publicLayout>
+      } @else {
+        <router-outlet></router-outlet>
+      }
+    } @else {
       <router-outlet></router-outlet>
-    </ng-template>
+    }
 
     <app-ui-feedback-container />
   `
