@@ -193,7 +193,7 @@ export class ExamModalComponent {
       this.questoesDisponiveis.set([]);
       return;
     }
-    this.questionService.getQuestoes({ disciplina_id: Number(this.disciplinaId) }).subscribe({
+    this.questionService.getQuestoes({ disciplina_id: Number(this.disciplinaId), size: 100 }).subscribe({
       next: res => this.questoesDisponiveis.set(res.items)
     });
   }
