@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, forkJoin, map, of } from 'rxjs';
+import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Questao, PaginatedResponse } from '../../models/api.models';
 
@@ -22,60 +22,24 @@ export class QuestionService {
   private readonly baseUrl = environment.apiUrl;
 
   getQuestoes(filters: QuestionFilters = {}): Observable<PaginatedResponse<Questao>> {
-    const fetchParams = new HttpParams()
-      .set('page', 1)
-      .set('size', 200);
+    let params = new HttpParams()
+      .set('page', String(filters.page || 1))
+      .set('size', String(filters.size || 10));
 
     if (filters.disciplina_id) {
-      return this.http
-        .get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${filters.disciplina_id}/questions`, { params: fetchParams })
-        .pipe(map(res => this.filtrarEPaginar(res.items, filters)));
+      params = params.set('disciplina_id', String(filters.disciplina_id));
     }
-
-    const ids = filters.disciplinasIds || [];
-    if (ids.length === 0) {
-      return of({ items: [], total: 0, page: 1, size: filters.size || 10, pages: 1 });
+    if (filters.tipo?.trim()) {
+      params = params.set('tipo', filters.tipo.trim());
     }
-
-    const requests = ids.map(id =>
-      this.http.get<PaginatedResponse<Questao>>(`${this.baseUrl}/disciplines/${id}/questions`, { params: fetchParams })
-    );
-
-    return forkJoin(requests).pipe(
-      map(responses => {
-        const todasQuestoes = responses.flatMap(r => r.items);
-        return this.filtrarEPaginar(todasQuestoes, filters);
-      })
-    );
-  }
-
-  private filtrarEPaginar(lista: Questao[], filters: QuestionFilters): PaginatedResponse<Questao> {
-    let items = lista;
-
-    if (filters.tipo) {
-      items = items.filter(q => q.tipo === filters.tipo);
-    }
-    if (filters.dificuldade) {
-      items = items.filter(q => q.dificuldade === filters.dificuldade);
+    if (filters.dificuldade?.trim()) {
+      params = params.set('dificuldade', filters.dificuldade.trim());
     }
     if (filters.search?.trim()) {
-      const termo = filters.search.trim().toLowerCase();
-      items = items.filter(q => q.descricao.toLowerCase().includes(termo));
+      params = params.set('search', filters.search.trim());
     }
 
-    const size = filters.size || 10;
-    const total = items.length;
-    const pages = Math.max(1, Math.ceil(total / size));
-    const page = Math.min(Math.max(1, filters.page || 1), pages);
-    const start = (page - 1) * size;
-
-    return {
-      items: items.slice(start, start + size),
-      total,
-      page,
-      size,
-      pages
-    };
+    return this.http.get<PaginatedResponse<Questao>>(`${this.baseUrl}/questions`, { params });
   }
 
   createQuestao(data: Partial<Questao>): Observable<Questao> {
