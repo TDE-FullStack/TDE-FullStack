@@ -1,3 +1,4 @@
+from sqlalchemy.orm import selectinload
 from app import db
 from app.models.questao import Questao, OpcaoQuestao
 from app.models.disciplina import Disciplina
@@ -90,7 +91,14 @@ class QuestionService:
 
     @staticmethod
     def get_by_id(question_id, current_user_id):
-        q = db.session.get(Questao, question_id)
+        q = db.session.get(
+            Questao,
+            question_id,
+            options=[
+                selectinload(Questao.opcoes),
+                selectinload(Questao.disciplina),
+            ],
+        )
         if not q:
             return {"error": "Questão não encontrada"}, 404
 
@@ -112,7 +120,9 @@ class QuestionService:
 
         paginated = (
             Questao.query
+            .options(selectinload(Questao.opcoes))
             .filter_by(disciplina_id=disciplina_id)
+            .order_by(Questao.id)
             .paginate(page=page, per_page=size, error_out=False)
         )
 

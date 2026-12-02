@@ -1,15 +1,16 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 from flask_jwt_extended import create_access_token
 from app import db
 from app.models.usuario import Usuario
+from app.utils import get_json_body
 
 auth_bp = Blueprint('auth', __name__)
 
 @auth_bp.route('/login', methods=['POST'])
 def login():
-    data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
 
     email = data.get('email')
     senha = data.get('senha')

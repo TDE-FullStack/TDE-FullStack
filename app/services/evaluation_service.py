@@ -1,4 +1,5 @@
 from datetime import datetime
+from sqlalchemy.orm import selectinload
 from app import db
 from app.models.avaliacao import Avaliacao, AvaliacaoQuestao
 from app.models.curso import Curso
@@ -144,7 +145,13 @@ class EvaluationService:
 
     @staticmethod
     def get_by_id(avaliacao_id, current_user_id):
-        av = db.session.get(Avaliacao, avaliacao_id)
+        av = db.session.get(
+            Avaliacao,
+            avaliacao_id,
+            options=[
+                selectinload(Avaliacao.questoes).selectinload(AvaliacaoQuestao.questao)
+            ],
+        )
         if not av:
             return {"error": "Avaliação não encontrada"}, 404
 
@@ -157,7 +164,9 @@ class EvaluationService:
     @staticmethod
     def get_all(current_user_id, page, size, disciplina_id=None):
         user = db.session.get(Usuario, int(current_user_id))
-        query = Avaliacao.query
+        query = Avaliacao.query.options(
+            selectinload(Avaliacao.questoes).selectinload(AvaliacaoQuestao.questao)
+        )
 
         if disciplina_id:
             disciplina = db.session.get(Disciplina, disciplina_id)
@@ -165,13 +174,10 @@ class EvaluationService:
                 return {"error": "Disciplina não encontrada"}, 404
             query = query.filter_by(disciplina_id=disciplina_id)
 
-            if user.tipo != 'admin':
-                query = query.filter_by(autor_id=user.id)
-        else:
-            if user.tipo != 'admin':
-                query = query.filter_by(autor_id=user.id)
+        if user.tipo != 'admin':
+            query = query.filter_by(autor_id=user.id)
 
-        paginated = query.paginate(page=page, per_page=size, error_out=False)
+        paginated = query.order_by(Avaliacao.id).paginate(page=page, per_page=size, error_out=False)
         return {
             "items": [EvaluationService._serialize_avaliacao(a) for a in paginated.items],
             "total": paginated.total,

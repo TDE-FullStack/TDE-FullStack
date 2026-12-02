@@ -1,6 +1,7 @@
 from app import db
 from app.models.disciplina import Disciplina
 from app.models.curso import Curso
+from app.utils import paginate_response, validate_optional_text, validate_required_text
 
 VALID_TURNOS = {'Vespertino', 'Noturno'}
 
@@ -19,14 +20,8 @@ class DisciplineService:
 
     @staticmethod
     def get_all(page, size):
-        paginated = Disciplina.query.paginate(page=page, per_page=size, error_out=False)
-        return {
-            "items": [DisciplineService._serialize(d) for d in paginated.items],
-            "total": paginated.total,
-            "page": paginated.page,
-            "size": paginated.per_page,
-            "pages": paginated.pages,
-        }, 200
+        paginated = Disciplina.query.order_by(Disciplina.id).paginate(page=page, per_page=size, error_out=False)
+        return paginate_response(paginated, DisciplineService._serialize), 200
 
     @staticmethod
     def get_by_id(discipline_id):
@@ -43,31 +38,28 @@ class DisciplineService:
         paginated = (
             Disciplina.query
             .filter_by(curso_id=course_id)
+            .order_by(Disciplina.id)
             .paginate(page=page, per_page=size, error_out=False)
         )
-        return {
-            "items": [DisciplineService._serialize(d) for d in paginated.items],
-            "total": paginated.total,
-            "page": paginated.page,
-            "size": paginated.per_page,
-            "pages": paginated.pages,
-        }, 200
+        return paginate_response(paginated, DisciplineService._serialize), 200
 
     @staticmethod
     def create(data):
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
 
-        nome = data.get('nome')
-        descricao = data.get('descricao')
+        nome, err = validate_required_text(data.get('nome'), 'Nome')
+        if err:
+            return {"error": err}, 400
+
+        descricao, err = validate_optional_text(data.get('descricao'), 'descricao')
+        if err:
+            return {"error": err}, 400
+
         carga = data.get('carga_horaria')
         turno = data.get('turno')
         curso_id = data.get('curso_id')
 
-        if not isinstance(nome, str) or not nome.strip() or len(nome) > 255:
-            return {"error": "Nome é obrigatório (até 255 caracteres)"}, 400
-        if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
-            return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
         if not isinstance(carga, int) or isinstance(carga, bool) or carga <= 0:
             return {"error": "carga_horaria deve ser um inteiro positivo"}, 400
         if turno not in VALID_TURNOS:
@@ -76,7 +68,7 @@ class DisciplineService:
             return {"error": "curso_id inválido ou inexistente"}, 400
 
         nova = Disciplina(
-            nome=nome.strip(),
+            nome=nome,
             descricao=descricao,
             carga_horaria=carga,
             turno=turno,
@@ -95,17 +87,15 @@ class DisciplineService:
             return {"error": "Dados inválidos"}, 400
 
         if 'nome' in data:
-            if not isinstance(data['nome'], str) or not data['nome'].strip():
-                return {"error": "Nome inválido"}, 400
-            if len(data['nome']) > 255:
-                return {"error": "Nome deve ter até 255 caracteres"}, 400
-            discipline.nome = data['nome'].strip()
+            nome, err = validate_required_text(data['nome'], 'Nome')
+            if err:
+                return {"error": err}, 400
+            discipline.nome = nome
         if 'descricao' in data:
-            if data['descricao'] is not None and (
-                not isinstance(data['descricao'], str) or len(data['descricao']) > 255
-            ):
-                return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
-            discipline.descricao = data['descricao']
+            descricao, err = validate_optional_text(data['descricao'], 'descricao')
+            if err:
+                return {"error": err}, 400
+            discipline.descricao = descricao
         if 'carga_horaria' in data:
             carga = data['carga_horaria']
             if not isinstance(carga, int) or isinstance(carga, bool) or carga <= 0:

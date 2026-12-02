@@ -1,3 +1,4 @@
+from sqlalchemy.orm import selectinload
 from app import db
 from app.models.usuario import Usuario
 from app.models.curso import Curso
@@ -174,7 +175,12 @@ class UserService:
 
     @staticmethod
     def get_all_users(page, size):
-        paginated = Usuario.query.paginate(page=page, per_page=size, error_out=False)
+        paginated = (
+            Usuario.query
+            .options(selectinload(Usuario.cursos), selectinload(Usuario.disciplinas))
+            .order_by(Usuario.id)
+            .paginate(page=page, per_page=size, error_out=False)
+        )
         return {
             "items": [
                 UserService._serialize_user(u, include_relations=True)

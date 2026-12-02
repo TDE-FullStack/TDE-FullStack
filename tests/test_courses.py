@@ -76,6 +76,16 @@ def test_update_course(client, admin_token, user_token):
     response = client.put(f'/api/courses/{course_id}', json={'formato_aula': 'invalido'}, headers=auth(admin_token))
     assert response.status_code == 400
 
+    response = client.put(f'/api/courses/{course_id}', json={'nome': 'x' * 256}, headers=auth(admin_token))
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
+
+def test_create_course_missing_json_body(client, admin_token):
+    response = client.post('/api/courses', headers=auth(admin_token))
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
 
 def test_delete_course_only_admin(client, admin_token, user_token):
     with client.application.app_context():

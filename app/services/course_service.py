@@ -1,5 +1,6 @@
 from app import db
 from app.models.curso import Curso
+from app.utils import paginate_response, validate_optional_text, validate_required_text
 
 VALID_FORMATOS = {'presencial', 'EAD', 'semi-presencial'}
 
@@ -16,14 +17,8 @@ class CourseService:
 
     @staticmethod
     def get_all(page, size):
-        paginated = Curso.query.paginate(page=page, per_page=size, error_out=False)
-        return {
-            "items": [CourseService._serialize(c) for c in paginated.items],
-            "total": paginated.total,
-            "page": paginated.page,
-            "size": paginated.per_page,
-            "pages": paginated.pages,
-        }, 200
+        paginated = Curso.query.order_by(Curso.id).paginate(page=page, per_page=size, error_out=False)
+        return paginate_response(paginated, CourseService._serialize), 200
 
     @staticmethod
     def get_by_id(course_id):
@@ -37,17 +32,19 @@ class CourseService:
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
 
-        nome = data.get('nome')
+        nome, err = validate_required_text(data.get('nome'), 'Nome')
+        if err:
+            return {"error": err}, 400
+
+        descricao, err = validate_optional_text(data.get('descricao'), 'descricao')
+        if err:
+            return {"error": err}, 400
+
         formato = data.get('formato_aula')
-        descricao = data.get('descricao')
-        if not isinstance(nome, str) or not nome.strip() or len(nome) > 255:
-            return {"error": "Nome é obrigatório (até 255 caracteres)"}, 400
-        if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
-            return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
         if formato not in VALID_FORMATOS:
             return {"error": "formato_aula deve ser um de: presencial, EAD, semi-presencial"}, 400
 
-        novo = Curso(nome=nome.strip(), descricao=descricao, formato_aula=formato)
+        novo = Curso(nome=nome, descricao=descricao, formato_aula=formato)
         db.session.add(novo)
         db.session.commit()
         return {"message": "Curso criado", "id": novo.id}, 201
@@ -61,13 +58,14 @@ class CourseService:
             return {"error": "Dados inválidos"}, 400
 
         if 'nome' in data:
-            if not isinstance(data['nome'], str) or not data['nome'].strip():
-                return {"error": "Nome inválido"}, 400
-            course.nome = data['nome'].strip()
+            nome, err = validate_required_text(data['nome'], 'Nome')
+            if err:
+                return {"error": err}, 400
+            course.nome = nome
         if 'descricao' in data:
-            descricao = data['descricao']
-            if descricao is not None and (not isinstance(descricao, str) or len(descricao) > 255):
-                return {"error": "descricao deve ser um texto de até 255 caracteres"}, 400
+            descricao, err = validate_optional_text(data['descricao'], 'descricao')
+            if err:
+                return {"error": err}, 400
             course.descricao = descricao
         if 'formato_aula' in data:
             if data['formato_aula'] not in VALID_FORMATOS:
