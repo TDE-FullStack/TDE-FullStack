@@ -1,21 +1,14 @@
 import { Routes } from '@angular/router';
-import { LoginComponent } from './pages/login/login.component';
-import { DashboardComponent } from './pages/dashboard/dashboard.component';
-import { CoursesComponent } from './pages/courses/courses.component';
-import { QuestionsComponent } from './pages/questions/questions.component';
-import { ExamsComponent } from './pages/exams/exams.component';
-import { UsersComponent } from './pages/users/users.component';
-import { ProfileComponent } from './pages/profile/profile.component';
-import { authGuard, guestGuard } from './core/guards/auth.guard';
+import { adminGuard, authGuard, guestGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
-  { path: 'login', component: LoginComponent, canActivate: [guestGuard] },
-  { path: 'dashboard', component: DashboardComponent, canActivate: [authGuard] },
-  { path: 'courses', component: CoursesComponent, canActivate: [authGuard] },
-  { path: 'questions', component: QuestionsComponent, canActivate: [authGuard] },
-  { path: 'exams', component: ExamsComponent, canActivate: [authGuard] },
-  { path: 'users', component: UsersComponent, canActivate: [authGuard] },
-  { path: 'profile', component: ProfileComponent, canActivate: [authGuard] },
+  { path: 'login', canActivate: [guestGuard], loadComponent: () => import('./pages/login/login.component').then(m => m.LoginComponent) },
+  { path: 'dashboard', canActivate: [authGuard], loadComponent: () => import('./pages/dashboard/dashboard.component').then(m => m.DashboardComponent) },
+  { path: 'courses', canActivate: [authGuard], loadComponent: () => import('./pages/courses/courses.component').then(m => m.CoursesComponent) },
+  { path: 'questions', canActivate: [authGuard], loadComponent: () => import('./pages/questions/questions.component').then(m => m.QuestionsComponent) },
+  { path: 'exams', canActivate: [authGuard], loadComponent: () => import('./pages/exams/exams.component').then(m => m.ExamsComponent) },
+  { path: 'users', canActivate: [authGuard, adminGuard], loadComponent: () => import('./pages/users/users.component').then(m => m.UsersComponent) },
+  { path: 'profile', canActivate: [authGuard], loadComponent: () => import('./pages/profile/profile.component').then(m => m.ProfileComponent) },
   { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
   { path: '**', redirectTo: 'dashboard' }
 ];
