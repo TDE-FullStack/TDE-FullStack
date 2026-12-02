@@ -65,3 +65,31 @@ def test_list_questions_by_discipline(client, user_token, setup_question_context
     assert response.status_code == 200
     data = response.get_json()
     assert set(data) >= {'items', 'total', 'page', 'size', 'pages'}
+
+def test_get_question_by_id_requires_discipline_association_or_admin(client, app, user_token, admin_token, setup_question_context):
+    disc_id = setup_question_context
+    create_res = client.post(
+        '/api/questions',
+        json={
+            "tipo": "aberta",
+            "dificuldade": "facil",
+            "descricao": "Explique o conceito de fila.",
+            "disciplina_id": disc_id,
+        },
+        headers=auth(user_token),
+    )
+    assert create_res.status_code == 201
+    question_id = create_res.get_json()['id']
+
+    with app.app_context():
+        outro_autor = Usuario(nome="Outro Autor", email="sem-vinculo@teste.com", tipo="autor")
+        outro_autor.set_password("123456")
+        db.session.add(outro_autor)
+        db.session.commit()
+
+    login = client.post('/api/login', json={"email": "sem-vinculo@teste.com", "senha": "123456"})
+    outro_token = login.get_json()['access_token']
+
+    assert client.get(f'/api/questions/{question_id}', headers=auth(outro_token)).status_code == 403
+    assert client.get(f'/api/questions/{question_id}', headers=auth(user_token)).status_code == 200
+    assert client.get(f'/api/questions/{question_id}', headers=auth(admin_token)).status_code == 200

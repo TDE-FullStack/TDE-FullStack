@@ -18,7 +18,8 @@ def create_question():
 @question_bp.route('/questions/<int:question_id>', methods=['GET'])
 @jwt_required()
 def get_question(question_id):
-    result, status = QuestionService.get_by_id(question_id)
+    current_user_id = get_jwt_identity()
+    result, status = QuestionService.get_by_id(question_id, current_user_id)
     return jsonify(result), status
 
 @question_bp.route('/disciplines/<int:discipline_id>/questions', methods=['GET'])

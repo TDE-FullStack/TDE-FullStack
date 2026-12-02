@@ -89,10 +89,15 @@ class QuestionService:
         return {"message": "Questão criada com sucesso", "id": nova_questao.id}, 201
 
     @staticmethod
-    def get_by_id(question_id):
+    def get_by_id(question_id, current_user_id):
         q = db.session.get(Questao, question_id)
         if not q:
             return {"error": "Questão não encontrada"}, 404
+
+        user = db.session.get(Usuario, int(current_user_id))
+        if not user or (user.tipo != 'admin' and q.disciplina not in user.disciplinas):
+            return {"error": "Acesso negado: usuário não associado à disciplina"}, 403
+
         return QuestionService._serialize_questao(q), 200
 
     @staticmethod
