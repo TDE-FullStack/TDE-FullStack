@@ -1,6 +1,6 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.utils import get_pagination_params, no_content
+from app.utils import get_json_body, get_pagination_params, no_content
 from app.services.question_service import QuestionService
 
 question_bp = Blueprint('question', __name__)
@@ -8,9 +8,9 @@ question_bp = Blueprint('question', __name__)
 @question_bp.route('/questions', methods=['POST'])
 @jwt_required()
 def create_question():
-    data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
     current_user_id = get_jwt_identity()
     result, status = QuestionService.create(data, current_user_id)
     return jsonify(result), status
@@ -33,9 +33,9 @@ def get_questions_by_discipline(discipline_id):
 @question_bp.route('/questions/<int:question_id>', methods=['PUT'])
 @jwt_required()
 def update_question(question_id):
-    data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
     current_user_id = get_jwt_identity()
     result, status = QuestionService.update(question_id, data, current_user_id)
     return jsonify(result), status
