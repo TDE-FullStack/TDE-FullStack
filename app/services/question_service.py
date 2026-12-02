@@ -3,6 +3,7 @@ from app import db
 from app.models.questao import Questao, OpcaoQuestao
 from app.models.disciplina import Disciplina
 from app.models.usuario import Usuario
+from app.utils import paginate_response
 
 VALID_TIPOS_QUESTAO = {'aberta', 'multipla_escolha'}
 VALID_DIFICULDADES = {'facil', 'media', 'dificil'}
@@ -109,30 +110,78 @@ class QuestionService:
         return QuestionService._serialize_questao(q), 200
 
     @staticmethod
-    def get_by_discipline(disciplina_id, current_user_id, page, size):
+    def _apply_filters(query, filters=None):
+        filters = filters or {}
+        tipo = (filters.get('tipo') or '').strip()
+        dificuldade = (filters.get('dificuldade') or '').strip()
+        search = (filters.get('search') or '').strip()
+
+        if tipo:
+            if tipo not in VALID_TIPOS_QUESTAO:
+                return None, ({"error": "tipo deve ser 'aberta' ou 'multipla_escolha'"}, 400)
+            query = query.filter_by(tipo=tipo)
+
+        if dificuldade:
+            if dificuldade not in VALID_DIFICULDADES:
+                return None, ({"error": "dificuldade deve ser 'facil', 'media' ou 'dificil'"}, 400)
+            query = query.filter_by(dificuldade=dificuldade)
+
+        if search:
+            query = query.filter(Questao.descricao.ilike(f"%{search}%"))
+
+        return query, None
+
+    @staticmethod
+    def list_questions(current_user_id, page, size, filters=None):
+        filters = filters or {}
+        user = db.session.get(Usuario, int(current_user_id))
+        disciplina_id = filters.get('disciplina_id')
+
+        query = Questao.query.options(selectinload(Questao.opcoes))
+
+        if disciplina_id is not None:
+            disciplina = db.session.get(Disciplina, disciplina_id)
+            if not disciplina:
+                return {"error": "Disciplina não encontrada"}, 404
+            if user.tipo != 'admin' and disciplina not in user.disciplinas:
+                return {"error": "Acesso negado: usuário não associado à disciplina"}, 403
+            query = query.filter_by(disciplina_id=disciplina_id)
+        elif user.tipo != 'admin':
+            allowed_ids = [d.id for d in user.disciplinas]
+            if not allowed_ids:
+                return {
+                    "items": [],
+                    "total": 0,
+                    "page": page,
+                    "size": size,
+                    "pages": 0,
+                }, 200
+            query = query.filter(Questao.disciplina_id.in_(allowed_ids))
+
+        query, error = QuestionService._apply_filters(query, filters)
+        if error:
+            return error
+
+        paginated = query.order_by(Questao.id).paginate(page=page, per_page=size, error_out=False)
+        return paginate_response(paginated, QuestionService._serialize_questao), 200
+
+    @staticmethod
+    def get_by_discipline(disciplina_id, current_user_id, page, size, filters=None):
         user = db.session.get(Usuario, int(current_user_id))
         disciplina = db.session.get(Disciplina, disciplina_id)
         if not disciplina:
             return {"error": "Disciplina não encontrada"}, 404
-        
+
         if user.tipo != 'admin' and disciplina not in user.disciplinas:
             return {"error": "Acesso negado: usuário não associado à disciplina"}, 403
 
-        paginated = (
-            Questao.query
-            .options(selectinload(Questao.opcoes))
-            .filter_by(disciplina_id=disciplina_id)
-            .order_by(Questao.id)
-            .paginate(page=page, per_page=size, error_out=False)
-        )
+        query = Questao.query.options(selectinload(Questao.opcoes)).filter_by(disciplina_id=disciplina_id)
+        query, error = QuestionService._apply_filters(query, filters)
+        if error:
+            return error
 
-        return {
-            "items": [QuestionService._serialize_questao(q) for q in paginated.items],
-            "total": paginated.total,
-            "page": paginated.page,
-            "size": paginated.per_page,
-            "pages": paginated.pages,
-        }, 200
+        paginated = query.order_by(Questao.id).paginate(page=page, per_page=size, error_out=False)
+        return paginate_response(paginated, QuestionService._serialize_questao), 200
 
     @staticmethod
     def update(question_id, data, current_user_id):
