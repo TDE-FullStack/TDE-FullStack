@@ -27,7 +27,7 @@ export interface QuestaoSelecionada {
           <div class="px-7 pt-6 pb-4 flex items-start justify-between border-b border-slate-100 shrink-0">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Gerador de Provas</span>
-              <h3 class="text-lg font-bold text-slate-900 mt-0.5">Nova Avaliação</h3>
+               <h3 class="text-lg font-bold text-slate-900 mt-0.5">{{ avaliacao() ? 'Editar Avaliação' : 'Nova Avaliação' }}</h3>
             </div>
             <button type="button" (click)="close.emit()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer">✕</button>
           </div>
@@ -147,7 +147,7 @@ export interface QuestaoSelecionada {
               Cancelar
             </button>
             <button type="submit" form="formAvaliacao" [disabled]="selecionadas().size === 0 || !disciplinaId" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer">
-              Gerar Avaliação
+               {{ avaliacao() ? 'Salvar Alterações' : 'Gerar Avaliação' }}
             </button>
           </div>
         </div>
@@ -161,6 +161,7 @@ export class ExamModalComponent {
   isOpen = input.required<boolean>();
   cursos = input.required<Curso[]>();
   disciplinas = input.required<Disciplina[]>();
+  avaliacao = input<Avaliacao | null>(null);
 
   close = output<void>();
   save = output<Partial<Avaliacao>>();
@@ -175,6 +176,18 @@ export class ExamModalComponent {
 
   questoesDisponiveis = signal<Questao[]>([]);
   selecionadas = signal(new Map<number, QuestaoSelecionada>());
+
+  ngOnChanges(): void {
+    if (!this.isOpen()) return;
+
+    const av = this.avaliacao();
+    this.cursoId = av?.curso_id || 0;
+    this.disciplinaId = av?.disciplina_id || 0;
+    this.tipo = av?.tipo || 'AV1';
+    this.semestre = av?.semestre || '2026.2';
+    this.dataAvaliacao = av?.data_avaliacao || new Date().toISOString().split('T')[0];
+    this.onDisciplinaChange();
+  }
 
   disciplinasFiltradas(): Disciplina[] {
     if (!this.cursoId) return this.disciplinas();
@@ -194,7 +207,20 @@ export class ExamModalComponent {
       return;
     }
     this.questionService.getQuestoes({ disciplina_id: Number(this.disciplinaId), size: 100 }).subscribe({
-      next: res => this.questoesDisponiveis.set(res.items)
+      next: res => {
+        this.questoesDisponiveis.set(res.items);
+        const av = this.avaliacao();
+        if (!av || av.disciplina_id !== Number(this.disciplinaId)) return;
+
+        const valores = new Map(av.questoes.map(q => [q.questao_id, q.valor_questao]));
+        const selecionadas = new Map<number, QuestaoSelecionada>();
+        res.items.forEach(q => {
+          if (valores.has(q.id)) {
+            selecionadas.set(q.id, { questao: q, valor: valores.get(q.id)! });
+          }
+        });
+        this.selecionadas.set(selecionadas);
+      }
     });
   }
 

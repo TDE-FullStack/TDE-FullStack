@@ -102,8 +102,10 @@ import { ExamModalComponent } from './components/exam-modal.component';
               [disciplinaNome]="getDisciplinaNome(av.disciplina_id)"
               [templates]="templates()"
               [canDelete]="podeExcluir(av)"
+              [canEdit]="podeExcluir(av)"
               (exportPdf)="baixarPdf($event)"
               (delete)="excluirAvaliacao($event)"
+              (edit)="editarAvaliacao($event)"
             />
           } @empty {
             <div class="bg-white border border-dashed border-slate-200 rounded-2xl py-16 text-center space-y-2">
@@ -137,7 +139,7 @@ import { ExamModalComponent } from './components/exam-modal.component';
       }
     </div>
     
-    <app-exam-modal [isOpen]="modalOpen()" [cursos]="cursosPermitidos()" [disciplinas]="disciplinasPermitidas()" (close)="modalOpen.set(false)" (save)="salvarAvaliacao($event)" />
+    <app-exam-modal [isOpen]="modalOpen()" [avaliacao]="avaliacaoEmEdicao()" [cursos]="cursosPermitidos()" [disciplinas]="disciplinasPermitidas()" (close)="fecharModal()" (save)="salvarAvaliacao($event)" />
   `
 })
 export class ExamsComponent implements OnInit {
@@ -161,6 +163,8 @@ export class ExamsComponent implements OnInit {
 
   filtroDisciplinaId: number | null = null;
   modalOpen = signal(false);
+  editingId = signal<number | null>(null);
+  avaliacaoEmEdicao = signal<Avaliacao | null>(null);
   mostrarTemplates = signal(false);
 
   novoTemplateNome = '';
@@ -233,19 +237,44 @@ export class ExamsComponent implements OnInit {
     return user.tipo === 'admin' || av.autor_id === user.id;
   }
 
+  editarAvaliacao(avaliacao: Avaliacao): void {
+    if (!this.podeExcluir(avaliacao)) return;
+    this.editingId.set(avaliacao.id);
+    this.avaliacaoEmEdicao.set(avaliacao);
+    this.modalOpen.set(true);
+  }
+
+  fecharModal(): void {
+    this.modalOpen.set(false);
+    this.editingId.set(null);
+    this.avaliacaoEmEdicao.set(null);
+  }
+
   salvarAvaliacao(payload: Partial<Avaliacao>): void {
     if (this.submitting()) return;
     this.submitting.set(true);
 
-    this.evaluationService.createAvaliacao(payload)
+    const editingId = this.editingId();
+    const request = editingId !== null
+      ? this.evaluationService.updateAvaliacao(editingId, payload)
+      : this.evaluationService.createAvaliacao(payload);
+
+    request
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: () => {
-          this.modalOpen.set(false);
+          const editing = editingId !== null;
+          this.fecharModal();
           this.carregarAvaliacoes();
-          this.ui.success('Avaliação criada', 'A prova foi montada e já está disponível para exportação em PDF.');
+          this.ui.success(
+            editing ? 'Avaliação atualizada' : 'Avaliação criada',
+            editing ? 'As alterações foram salvas com sucesso.' : 'A prova foi montada e já está disponível para exportação em PDF.'
+          );
         },
-        error: err => this.ui.error('Erro ao criar avaliação', err.error?.error || 'Verifique os dados informados.')
+        error: err => this.ui.error(
+          editingId !== null ? 'Erro ao atualizar avaliação' : 'Erro ao criar avaliação',
+          err.error?.error || 'Verifique os dados informados.'
+        )
       });
   }
 

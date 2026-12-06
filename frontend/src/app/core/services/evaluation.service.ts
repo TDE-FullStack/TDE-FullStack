@@ -55,6 +55,10 @@ export class EvaluationService {
     return this.http.post<{ message: string; id: number }>(`${this.baseUrl}/evaluations`, data);
   }
 
+  updateAvaliacao(id: number, data: Partial<Avaliacao>): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/evaluations/${id}`, data);
+  }
+
   deleteAvaliacao(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/evaluations/${id}`);
   }

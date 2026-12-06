@@ -53,6 +53,12 @@ import { Avaliacao, TemplateAvaliacao } from '../../../core/services/evaluation.
               Excluir
             </button>
           }
+
+          @if (canEdit()) {
+            <button (click)="edit.emit(avaliacao())" class="px-2.5 py-2 text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+              Editar
+            </button>
+          }
         </div>
       </div>
 
@@ -85,9 +91,11 @@ export class ExamCardComponent {
   disciplinaNome = input.required<string>();
   templates = input.required<TemplateAvaliacao[]>();
   canDelete = input<boolean>(false);
+  canEdit = input<boolean>(false);
 
   exportPdf = output<{ avaliacaoId: number; templateId: number }>();
   delete = output<number>();
+  edit = output<Avaliacao>();
 
   expandido = signal(false);
   baixando = signal(false);
