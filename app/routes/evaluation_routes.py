@@ -22,6 +22,16 @@ def get_evaluation(avaliacao_id):
     result, status = EvaluationService.get_by_id(avaliacao_id, current_user_id)
     return jsonify(result), status
 
+@evaluation_bp.route('/evaluations/<int:avaliacao_id>', methods=['PUT'])
+@jwt_required()
+def update_evaluation(avaliacao_id):
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
+    current_user_id = get_jwt_identity()
+    result, status = EvaluationService.update(avaliacao_id, data, current_user_id)
+    return jsonify(result), status
+
 @evaluation_bp.route('/evaluations', methods=['GET'])
 @jwt_required()
 def get_evaluations():

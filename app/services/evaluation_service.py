@@ -162,6 +162,88 @@ class EvaluationService:
         return EvaluationService._serialize_avaliacao(av), 200
 
     @staticmethod
+    def update(avaliacao_id, data, current_user_id):
+        av = db.session.get(Avaliacao, avaliacao_id)
+        if not av:
+            return {"error": "Avaliação não encontrada"}, 404
+
+        user = db.session.get(Usuario, int(current_user_id))
+        if user.tipo != 'admin' and av.autor_id != user.id:
+            return {"error": "Apenas o autor ou admin podem alterar a avaliação"}, 403
+        if not isinstance(data, dict):
+            return {"error": "Dados inválidos"}, 400
+
+        required = ('curso_id', 'disciplina_id', 'semestre', 'data_avaliacao',
+                    'tipo', 'valor', 'qtd_multipla_escolha', 'qtd_abertas', 'questoes')
+        if any(field not in data for field in required):
+            return {"error": "Campos obrigatórios em falta"}, 400
+
+        curso_id = data['curso_id']
+        disciplina_id = data['disciplina_id']
+        tipo = data['tipo']
+        if tipo not in VALID_TIPOS_AVALIACAO:
+            return {"error": "Tipo de avaliação inválido"}, 400
+        try:
+            valor = float(data['valor'])
+            qtd_me = int(data['qtd_multipla_escolha'])
+            qtd_ab = int(data['qtd_abertas'])
+            data_avaliacao = datetime.strptime(data['data_avaliacao'], '%Y-%m-%d').date()
+        except (ValueError, TypeError):
+            return {"error": "Formato de valores numéricos ou datas inválido"}, 400
+
+        curso = db.session.get(Curso, curso_id)
+        disciplina = db.session.get(Disciplina, disciplina_id)
+        if not curso or not disciplina:
+            return {"error": "Curso ou disciplina inexistente"}, 404
+        if disciplina.curso_id != curso.id:
+            return {"error": "A disciplina informada não pertence ao curso indicado"}, 400
+        if user.tipo != 'admin' and disciplina not in user.disciplinas:
+            return {"error": "Autor não associado à disciplina informada"}, 403
+
+        questoes_data = data['questoes']
+        if not isinstance(questoes_data, list):
+            return {"error": "A lista de questões associadas é obrigatória"}, 400
+        soma_notas = 0.0
+        contagem_me = contagem_ab = 0
+        questoes_para_vincular = []
+        for item in questoes_data:
+            if not isinstance(item, dict):
+                return {"error": "Estrutura de questão associada inválida"}, 400
+            try:
+                q_id = item['questao_id']
+                v_q = float(item['valor_questao'])
+            except (KeyError, ValueError, TypeError):
+                return {"error": "Valor de questão inválido"}, 400
+            q = db.session.get(Questao, q_id)
+            if not q or q.disciplina_id != disciplina.id:
+                return {"error": f"Questão id {q_id} não encontrada ou não pertence a esta disciplina"}, 400
+            if q.tipo == 'multipla_escolha':
+                contagem_me += 1
+            elif q.tipo == 'aberta':
+                contagem_ab += 1
+            soma_notas += v_q
+            questoes_para_vincular.append((q_id, v_q))
+
+        if contagem_me != qtd_me or contagem_ab != qtd_ab:
+            return {"error": f"Quantidade de questões não confere. Declarado: {qtd_me} ME e {qtd_ab} Abertas. Informado: {contagem_me} ME e {contagem_ab} Abertas."}, 400
+        if round(soma_notas, 2) != round(valor, 2):
+            return {"error": f"A soma das notas das questões ({soma_notas}) deve ser igual ao valor total da avaliação ({valor})"}, 400
+
+        av.curso_id = curso_id
+        av.disciplina_id = disciplina_id
+        av.semestre = str(data['semestre']).strip()
+        av.data_avaliacao = data_avaliacao
+        av.tipo = tipo
+        av.valor = valor
+        av.qtd_multipla_escolha = qtd_me
+        av.qtd_abertas = qtd_ab
+        av.questoes.clear()
+        av.questoes.extend(AvaliacaoQuestao(questao_id=q_id, valor_questao=v_q)
+                           for q_id, v_q in questoes_para_vincular)
+        db.session.commit()
+        return {"message": "Avaliação atualizada com sucesso"}, 200
+
+    @staticmethod
     def get_all(current_user_id, page, size, disciplina_id=None):
         user = db.session.get(Usuario, int(current_user_id))
         query = Avaliacao.query.options(
