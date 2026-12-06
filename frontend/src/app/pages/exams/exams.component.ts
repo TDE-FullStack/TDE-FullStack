@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { EvaluationService, Avaliacao, TemplateAvaliacao } from '../../core/services/evaluation.service';
@@ -186,19 +186,19 @@ export class ExamsComponent implements OnInit {
     this.carregarAvaliacoes();
   }
 
-  cursosPermitidos(): Curso[] {
+  cursosPermitidos = computed(() => {
     const user = this.authService.getCurrentUser();
     if (!user || user.tipo === 'admin') return this.cursos();
     const ids = new Set((user.cursos || []).map(c => c.id));
     return this.cursos().filter(c => ids.has(c.id));
-  }
+  });
 
-  disciplinasPermitidas(): Disciplina[] {
+  disciplinasPermitidas = computed(() => {
     const user = this.authService.getCurrentUser();
     if (!user || user.tipo === 'admin') return this.disciplinas();
     const ids = new Set((user.disciplinas || []).map(d => d.id));
     return this.disciplinas().filter(d => ids.has(d.id));
-  }
+  });
 
   carregarTemplates(): void {
     this.evaluationService.getTemplates().subscribe({

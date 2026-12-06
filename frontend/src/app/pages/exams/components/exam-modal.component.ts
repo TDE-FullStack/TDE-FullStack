@@ -1,4 +1,4 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal, SimpleChanges } from '@angular/core';
 import { DecimalPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Curso, Disciplina, Questao } from '../../../models/api.models';
@@ -177,8 +177,8 @@ export class ExamModalComponent {
   questoesDisponiveis = signal<Questao[]>([]);
   selecionadas = signal(new Map<number, QuestaoSelecionada>());
 
-  ngOnChanges(): void {
-    if (!this.isOpen()) return;
+  ngOnChanges(changes: SimpleChanges): void {
+    if (!this.isOpen() || (!changes['isOpen'] && !changes['avaliacao'])) return;
 
     const av = this.avaliacao();
     this.cursoId = av?.curso_id || 0;
