@@ -71,6 +71,10 @@ export class EvaluationService {
     return this.http.post<{ message: string; id: number }>(`${this.baseUrl}/templates`, data);
   }
 
+  updateTemplate(id: number, data: Partial<TemplateAvaliacao>): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/templates/${id}`, data);
+  }
+
   deleteTemplate(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/templates/${id}`);
   }

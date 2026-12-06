@@ -46,8 +46,13 @@ import { ExamModalComponent } from './components/exam-modal.component';
               <input type="text" [(ngModel)]="novoTemplateNome" name="tplNome" required placeholder="Nome (ex: Prova Oficial)" class="px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600" />
               <input type="text" [(ngModel)]="novoTemplateArquivo" name="tplArquivo" required placeholder="Slug arquivo (ex: oficial_v2)" class="px-3 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-blue-600" />
               <button type="submit" [disabled]="submitting()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-                {{ submitting() ? 'Salvando...' : '+ Adicionar' }}
+                {{ submitting() ? 'Salvando...' : (editingTemplateId() !== null ? 'Salvar' : '+ Adicionar') }}
               </button>
+              @if (editingTemplateId() !== null) {
+                <button type="button" (click)="cancelarEdicaoTemplate()" [disabled]="submitting()" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50">
+                  Cancelar
+                </button>
+              }
             </form>
           </div>
 
@@ -56,6 +61,9 @@ import { ExamModalComponent } from './components/exam-modal.component';
               <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl text-xs">
                 <span class="font-semibold text-slate-700">{{ t.nome }}</span>
                 <span class="text-slate-400 font-mono">({{ t.nome_arquivo }})</span>
+                <button (click)="editarTemplate(t)" [disabled]="submitting()" class="text-blue-600 hover:text-blue-800 text-xs font-semibold cursor-pointer disabled:opacity-40">
+                  Editar
+                </button>
                 <button (click)="excluirTemplate(t.id)" [disabled]="submitting()" class="text-rose-500 hover:text-rose-700 font-bold ml-1 cursor-pointer disabled:opacity-40">
                   ✕
                 </button>
@@ -169,6 +177,7 @@ export class ExamsComponent implements OnInit {
 
   novoTemplateNome = '';
   novoTemplateArquivo = '';
+  editingTemplateId = signal<number | null>(null);
 
   ngOnInit(): void {
     this.academicService.getCursos(1, 100).subscribe({ next: res => this.cursos.set(res.items) });
@@ -324,20 +333,42 @@ export class ExamsComponent implements OnInit {
     if (!this.novoTemplateNome.trim() || !this.novoTemplateArquivo.trim() || this.submitting()) return;
     this.submitting.set(true);
 
-    this.evaluationService.createTemplate({
+    const editingId = this.editingTemplateId();
+    const request = editingId !== null
+      ? this.evaluationService.updateTemplate(editingId, {
+          nome: this.novoTemplateNome,
+          nome_arquivo: this.novoTemplateArquivo
+        })
+      : this.evaluationService.createTemplate({
       nome: this.novoTemplateNome,
       nome_arquivo: this.novoTemplateArquivo
-    })
+    });
+
+    request
       .pipe(finalize(() => this.submitting.set(false)))
       .subscribe({
         next: () => {
-          this.novoTemplateNome = '';
-          this.novoTemplateArquivo = '';
+          this.cancelarEdicaoTemplate();
           this.carregarTemplates();
-          this.ui.success('Template adicionado');
+          this.ui.success(editingId !== null ? 'Template atualizado' : 'Template adicionado');
         },
-        error: err => this.ui.error('Erro ao criar template', err.error?.error || 'Não foi possível adicionar o template.')
+        error: err => this.ui.error(
+          editingId !== null ? 'Erro ao atualizar template' : 'Erro ao criar template',
+          err.error?.error || 'Não foi possível salvar o template.'
+        )
       });
+  }
+
+  editarTemplate(template: TemplateAvaliacao): void {
+    this.editingTemplateId.set(template.id);
+    this.novoTemplateNome = template.nome;
+    this.novoTemplateArquivo = template.nome_arquivo;
+  }
+
+  cancelarEdicaoTemplate(): void {
+    this.editingTemplateId.set(null);
+    this.novoTemplateNome = '';
+    this.novoTemplateArquivo = '';
   }
 
   async excluirTemplate(id: number): Promise<void> {
