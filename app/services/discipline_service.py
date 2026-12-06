@@ -119,7 +119,11 @@ class DisciplineService:
         if not discipline:
             return {"error": "Disciplina não encontrada"}, 404
         if discipline.usuarios.count() > 0:
-            return {"error": "Não é possível deletar disciplina com usuários ativos"}, 400
+            return {"error": "Não é possível remover a disciplina: existem usuários associados"}, 400
+        if discipline.questoes.first() is not None:
+            return {"error": "Não é possível remover a disciplina: existem questões associadas"}, 400
+        if bool(discipline.avaliacoes):
+            return {"error": "Não é possível remover a disciplina: existem avaliações associadas"}, 400
 
         db.session.delete(discipline)
         db.session.commit()
