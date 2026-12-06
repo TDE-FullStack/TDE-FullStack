@@ -84,6 +84,8 @@ class CourseService:
             return {"error": "Não é possível deletar curso com usuários ativos"}, 400
         if course.disciplinas:
             return {"error": "Não é possível deletar curso com disciplinas vinculadas"}, 400
+        if course.avaliacoes:
+            return {"error": "Não é possível deletar curso com avaliações vinculadas"}, 400
 
         db.session.delete(course)
         db.session.commit()
