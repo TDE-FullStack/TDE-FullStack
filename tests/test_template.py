@@ -19,7 +19,9 @@ def test_template_crud_admin_only(client, admin_token, user_token):
     
     res = client.get('/api/templates', headers=auth(user_token))
     assert res.status_code == 200
-    assert len(res.get_json()) >= 1
+    response_data = res.get_json()
+    assert set(response_data.keys()) == {'items', 'total', 'page', 'size', 'pages'}
+    assert len(response_data['items']) >= 1
     
     res = client.delete(f'/api/templates/{template_id}', headers=auth(admin_token))
     assert res.status_code == 204

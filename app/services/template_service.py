@@ -10,6 +10,7 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 from app import db
 from app.models.avaliacao import TemplateAvaliacao, Avaliacao
 from app.models.usuario import Usuario
+from app.utils import paginate_response
 
 class TemplateService:
     @staticmethod
@@ -45,9 +46,11 @@ class TemplateService:
         return {"message": "Template criado com sucesso", "id": template.id}, 201
 
     @staticmethod
-    def get_all():
-        templates = TemplateAvaliacao.query.all()
-        return [TemplateService._serialize_template(t) for t in templates], 200
+    def get_all(page=1, size=10):
+        paginated = TemplateAvaliacao.query.order_by(TemplateAvaliacao.id).paginate(
+            page=page, per_page=size, error_out=False
+        )
+        return paginate_response(paginated, TemplateService._serialize_template), 200
 
     @staticmethod
     def update(template_id, data):

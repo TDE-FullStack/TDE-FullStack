@@ -63,8 +63,9 @@ export class EvaluationService {
     return this.http.delete<void>(`${this.baseUrl}/evaluations/${id}`);
   }
 
-  getTemplates(): Observable<TemplateAvaliacao[]> {
-    return this.http.get<TemplateAvaliacao[]>(`${this.baseUrl}/templates`);
+  getTemplates(page = 1, size = 50): Observable<PaginatedResponse<TemplateAvaliacao>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PaginatedResponse<TemplateAvaliacao>>(`${this.baseUrl}/templates`, { params });
   }
 
   createTemplate(data: Partial<TemplateAvaliacao>): Observable<{ message: string; id: number }> {

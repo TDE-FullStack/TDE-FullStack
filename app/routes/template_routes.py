@@ -1,6 +1,6 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.utils import admin_required, get_json_body, no_content
+from app.utils import admin_required, get_json_body, get_pagination_params, no_content
 from app.services.template_service import TemplateService
 
 template_bp = Blueprint('template', __name__)
@@ -8,7 +8,8 @@ template_bp = Blueprint('template', __name__)
 @template_bp.route('/templates', methods=['GET'])
 @jwt_required()
 def get_templates():
-    result, status = TemplateService.get_all()
+    page, size = get_pagination_params()
+    result, status = TemplateService.get_all(page, size)
     return jsonify(result), status
 
 @template_bp.route('/templates', methods=['POST'])

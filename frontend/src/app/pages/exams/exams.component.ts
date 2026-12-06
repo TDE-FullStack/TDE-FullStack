@@ -202,7 +202,7 @@ export class ExamsComponent implements OnInit {
 
   carregarTemplates(): void {
     this.evaluationService.getTemplates().subscribe({
-      next: res => this.templates.set(res)
+      next: res => this.templates.set(res.items)
     });
   }
 
