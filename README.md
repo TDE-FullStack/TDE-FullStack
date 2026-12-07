@@ -4,6 +4,8 @@ Aplicação **Full Stack** desenvolvida em **Python/Flask** (Backend REST API) e
 
 Este guia reúne o passo a passo completo para **subir o backend e o frontend, inicializar o banco com dados de demonstração, acessar como Administrador ou Docente e testar todas as funcionalidades**.
 
+**Repositório GitHub:** [TDE-FullStack](https://github.com/TDE-FullStack/TDE-FullStack.git)
+
 ## Equipe:
 - Daniel Marques Carvalho
 - Guilherme Brito dos Santos
