@@ -28,9 +28,9 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
       
       <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-          <input type="text" [(ngModel)]="busca" placeholder="Filtrar por nome ou e-mail..." class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition" />
+          <input type="text" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Filtrar por nome ou e-mail..." class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition" />
 
-          <select [(ngModel)]="filtroPerfil" class="w-full sm:w-44 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
+          <select [ngModel]="filtroPerfil()" (ngModelChange)="filtroPerfil.set($event)" class="w-full sm:w-44 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
             <option value="">Todos os perfis</option>
             <option value="autor">Docente / Autor</option>
             <option value="admin">Administrador</option>
@@ -111,11 +111,11 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
                           </button>
                         }
 
-                        <button (click)="abrirModalSenha(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
-                          Redefinir Senha
-                        </button>
-
                         @if (u.id !== authService.getCurrentUser()?.id) {
+                          <button (click)="abrirModalSenha(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                            Redefinir Senha
+                          </button>
+
                           <button (click)="excluirUsuario(u)" [disabled]="submitting()" class="px-3 py-1.5 rounded-xl font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-40">
                             Excluir
                           </button>
@@ -215,8 +215,16 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
 
           <form (ngSubmit)="confirmarResetSenha()" class="p-6 space-y-4 text-xs">
             <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Nova senha</label>
-              <input type="password" [(ngModel)]="novaSenha" name="novaSenha" required minlength="6" placeholder="Digite a nova senha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600" />
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block font-semibold text-slate-700">Nova senha</label>
+                <button type="button" (click)="novaSenha = SENHA_PADRAO" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+                  Usar padrão ({{ SENHA_PADRAO }})
+                </button>
+              </div>
+              <input type="text" [(ngModel)]="novaSenha" name="novaSenha" required minlength="6" placeholder="Digite a nova senha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600" />
+              <p class="text-[11px] text-slate-400 mt-1.5">
+                Senha padrão pré-definida: <strong class="text-slate-600">{{ SENHA_PADRAO }}</strong> (você pode manter a senha padrão ou informar outra com mín. 6 caracteres).
+              </p>
             </div>
 
             <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
@@ -298,8 +306,10 @@ export class UsersComponent implements OnInit {
 
   page = signal(1);
   totalPages = signal(1);
-  busca = '';
-  filtroPerfil = '';
+  busca = signal('');
+  filtroPerfil = signal('');
+
+  readonly SENHA_PADRAO = 'mudar123';
 
   novoModalOpen = signal(false);
   novoForm: CreateUsuarioPayload = { nome: '', email: '', senha: '', tipo: 'autor' };
@@ -310,8 +320,8 @@ export class UsersComponent implements OnInit {
   vinculoUser = signal<Usuario | null>(null);
 
   usuariosFiltrados = computed(() => {
-    const termo = this.busca.toLowerCase().trim();
-    const perfil = this.filtroPerfil;
+    const termo = this.busca().toLowerCase().trim();
+    const perfil = this.filtroPerfil();
 
     return this.usuarios().filter(u => {
       const matchTexto = !termo || u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo);
@@ -372,7 +382,7 @@ export class UsersComponent implements OnInit {
   }
 
   abrirModalSenha(user: Usuario): void {
-    this.novaSenha = '';
+    this.novaSenha = this.SENHA_PADRAO;
     this.senhaUser.set(user);
   }
 

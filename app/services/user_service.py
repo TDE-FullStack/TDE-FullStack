@@ -114,7 +114,10 @@ class UserService:
         return {"message": "Dados atualizados com sucesso"}, 200
 
     @staticmethod
-    def delete_user(user_id):
+    def delete_user(user_id, current_user_id=None):
+        if current_user_id is not None and str(user_id) == str(current_user_id):
+            return {"error": "Não é possível remover o próprio usuário"}, 400
+
         user = db.session.get(Usuario, user_id)
         if not user:
             return {"error": "Usuário não encontrado"}, 404
@@ -131,12 +134,15 @@ class UserService:
         return None, 204
 
     @staticmethod
-    def reset_password(user_id, data):
+    def reset_password(user_id, data, current_user_id=None):
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
         nova_senha = data.get('nova_senha')
         if not isinstance(nova_senha, str) or not nova_senha.strip():
             return {"error": "Nova senha deve ser um texto não vazio"}, 400
+
+        if current_user_id is not None and str(user_id) == str(current_user_id):
+            return {"error": "Apenas a senha de outro usuário pode ser resetada por aqui"}, 400
 
         user = db.session.get(Usuario, user_id)
         if not user:

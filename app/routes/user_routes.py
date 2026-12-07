@@ -55,7 +55,8 @@ def update_user(user_id):
 @user_bp.route('/users/<int:user_id>', methods=['DELETE'])
 @admin_required
 def delete_user(user_id):
-    result, status = UserService.delete_user(user_id)
+    current_user_id = get_jwt_identity()
+    result, status = UserService.delete_user(user_id, current_user_id)
     if status == 204:
         return no_content()
     return jsonify(result), status
@@ -67,7 +68,8 @@ def reset_password(user_id):
     data, error_response = get_json_body()
     if error_response:
         return error_response
-    result, status = UserService.reset_password(user_id, data)
+    current_user_id = get_jwt_identity()
+    result, status = UserService.reset_password(user_id, data, current_user_id)
     return jsonify(result), status
 
 
