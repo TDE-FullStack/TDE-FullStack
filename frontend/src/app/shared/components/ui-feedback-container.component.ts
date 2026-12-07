@@ -12,10 +12,10 @@ import { UiFeedbackService } from '../../core/services/ui-feedback.service';
         <div class="h-full bg-blue-600 animate-pulse w-full"></div>
       </div>
     }
-    
+
     <div class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 w-full max-w-sm pointer-events-none px-4 sm:px-0">
       @for (toast of ui.toasts(); track toast.id) {
-        <div [ngClass]="{ 'border-emerald-200 bg-white text-slate-800': toast.type === 'success', 'border-rose-200 bg-white text-slate-800': toast.type === 'error', 'border-blue-200 bg-white text-slate-800': toast.type === 'info' }" class="pointer-events-auto border rounded-2xl p-4 shadow-xl shadow-slate-900/10 flex items-start gap-3 transition-all">
+        <div [ngClass]="{ 'border-emerald-200': toast.type === 'success', 'border-rose-200': toast.type === 'error', 'border-blue-200': toast.type === 'info' }" class="pointer-events-auto bg-white text-slate-800 border rounded-2xl p-4 shadow-xl shadow-slate-900/10 flex items-start gap-3 transition-all">
           <span [ngClass]="{ 'bg-emerald-100 text-emerald-600': toast.type === 'success', 'bg-rose-100 text-rose-600': toast.type === 'error', 'bg-blue-100 text-blue-600': toast.type === 'info' }" class="w-7 h-7 rounded-xl flex items-center justify-center shrink-0 text-xs font-bold mt-0.5">
             @switch (toast.type) {
               @case ('success') { <span>✓</span> }
@@ -39,7 +39,7 @@ import { UiFeedbackService } from '../../core/services/ui-feedback.service';
         </div>
       }
     </div>
-    
+
     @if (ui.confirmDialog(); as dialog) {
       <div class="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
         <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
