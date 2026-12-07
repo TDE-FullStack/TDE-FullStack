@@ -28,7 +28,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
           </button>
         }
       </div>
-      
+
       <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <input
@@ -71,7 +71,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
           }
         </div>
       </div>
-      
+
       @if (loadingQuestoes()) {
         <div class="space-y-4">
           @for (i of [1, 2, 3]; track i) {
@@ -129,7 +129,7 @@ import { QuestionModalComponent } from './components/question-modal.component';
         }
       }
     </div>
-    
+
     <app-question-modal
       [isOpen]="modalOpen()"
       [editingId]="editingId()"
@@ -170,7 +170,7 @@ export class QuestionsComponent implements OnInit {
     this.loadingQuestoes.set(true);
     this.academicService.getDisciplinas(1, 100).subscribe({
       next: res => {
-        const user = this.authService.getCurrentUser();
+        const user = this.authService.currentUser();
         if (user && user.tipo !== 'admin') {
           const permitidasIds = new Set((user.disciplinas || []).map(d => d.id));
           this.disciplinas.set(res.items.filter(d => permitidasIds.has(d.id)));
@@ -225,7 +225,7 @@ export class QuestionsComponent implements OnInit {
   }
 
   podeEditar(questao: Questao): boolean {
-    const user = this.authService.getCurrentUser();
+    const user = this.authService.currentUser();
     if (!user) return false;
     return user.tipo === 'admin' || questao.autor_id === user.id;
   }

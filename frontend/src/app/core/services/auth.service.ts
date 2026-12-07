@@ -78,11 +78,11 @@ export class AuthService {
   }
 
   getCurrentUser(): Usuario | null {
-    return this.currentUserSubject.value;
+    return this.currentUser();
   }
 
   isAdmin(): boolean {
-    return this.currentUserSubject.value?.tipo === 'admin';
+    return this.currentUser()?.tipo === 'admin';
   }
 
   private getStoredUser(): Usuario | null {
