@@ -1,4 +1,5 @@
 import io
+import os
 from xml.sax.saxutils import escape
 from flask import send_file
 from reportlab.lib.pagesizes import A4
@@ -6,11 +7,33 @@ from reportlab.lib import colors
 from reportlab.lib.units import cm
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, KeepTogether
+from reportlab.platypus import (
+    SimpleDocTemplate,
+    Paragraph,
+    Spacer,
+    Table,
+    TableStyle,
+    KeepTogether,
+    Image,
+)
 from app import db
 from app.models.avaliacao import TemplateAvaliacao, Avaliacao
 from app.models.usuario import Usuario
 from app.utils import paginate_response
+
+COR_AZUL_UNIFAN = colors.HexColor('#1E3278')
+COR_VERDE_UNIFAN = colors.HexColor('#21A057')
+COR_VERDE_TEXTO = colors.HexColor('#167943')
+COR_FUNDO_CABECALHO = colors.HexColor('#F2F6FC')
+COR_BORDA_SUAVE = colors.HexColor('#CBD5E1')
+COR_TEXTO_ESCURO = colors.HexColor('#0F172A')
+
+LOGO_UNIFAN_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+    'assets',
+    'logo_unifan.png',
+)
+
 
 class TemplateService:
     @staticmethod
@@ -108,13 +131,29 @@ class TemplateService:
         return titulo, subtitulo_modalidade, is_adaptada, is_segunda_chamada
 
     @staticmethod
+    def _carregar_logo_unifan(estilo_fallback):
+        if os.path.isfile(LOGO_UNIFAN_PATH):
+            try:
+                logo = Image(
+                    LOGO_UNIFAN_PATH,
+                    width=2.7 * cm,
+                    height=2.1 * cm,
+                    kind='proportional',
+                )
+                logo.hAlign = 'CENTER'
+                return logo
+            except Exception:
+                pass
+        return Paragraph("<b>UNIFAN</b>", estilo_fallback)
+
+    @staticmethod
     def generate_evaluation_pdf(avaliacao_id, template_id, current_user_id):
         avaliacao = db.session.get(Avaliacao, avaliacao_id)
         if not avaliacao:
             return {"error": "Avaliação não encontrada"}, 404
 
         user = db.session.get(Usuario, int(current_user_id))
-        if user.tipo != 'admin' and avaliacao.autor_id != user.id:
+        if not user or (user.tipo != 'admin' and avaliacao.autor_id != user.id):
             return {"error": "Apenas o autor ou admin podem gerar o PDF desta avaliação"}, 403
 
         template = db.session.get(TemplateAvaliacao, template_id)
@@ -141,28 +180,50 @@ class TemplateService:
         )
 
         styles = getSampleStyleSheet()
-        estilo_instituicao = ParagraphStyle(
-            'Instituicao',
+        estilo_logo_fallback = ParagraphStyle(
+            'LogoFallback',
             parent=styles['Normal'],
             fontName='Helvetica-Bold',
-            fontSize=12,
+            fontSize=13,
+            textColor=COR_AZUL_UNIFAN,
             alignment=TA_CENTER,
-            spaceAfter=2
+        )
+        estilo_nome_ies = ParagraphStyle(
+            'NomeIES',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=8.5,
+            textColor=COR_AZUL_UNIFAN,
+            alignment=TA_CENTER,
+            leading=11,
+            spaceAfter=3,
+        )
+        estilo_titulo_prova = ParagraphStyle(
+            'TituloProva',
+            parent=styles['Normal'],
+            fontName='Helvetica-Bold',
+            fontSize=12.5,
+            textColor=COR_AZUL_UNIFAN,
+            alignment=TA_CENTER,
+            leading=15,
+            spaceAfter=3,
         )
         estilo_subtitulo = ParagraphStyle(
             'Subtitulo',
             parent=styles['Normal'],
-            fontName='Helvetica',
-            fontSize=9,
-            textColor=colors.HexColor('#475569'),
-            alignment=TA_CENTER
+            fontName='Helvetica-Bold',
+            fontSize=8.5,
+            textColor=COR_VERDE_TEXTO,
+            alignment=TA_CENTER,
+            leading=11,
         )
         estilo_celula = ParagraphStyle(
             'Celula',
             parent=styles['Normal'],
             fontName='Helvetica',
             fontSize=9,
-            leading=12
+            textColor=COR_TEXTO_ESCURO,
+            leading=12,
         )
         estilo_instrucoes = ParagraphStyle(
             'Instrucoes',
@@ -170,16 +231,16 @@ class TemplateService:
             fontName='Helvetica-Oblique',
             fontSize=8.5,
             textColor=colors.HexColor('#334155'),
-            leading=11
+            leading=11,
         )
         estilo_questao_titulo = ParagraphStyle(
             'QuestaoTitulo',
             parent=styles['Normal'],
             fontName='Helvetica-Bold',
             fontSize=10,
-            textColor=colors.HexColor('#0f172a'),
+            textColor=COR_AZUL_UNIFAN,
             spaceBefore=6,
-            spaceAfter=4
+            spaceAfter=4,
         )
         estilo_enunciado = ParagraphStyle(
             'Enunciado',
@@ -187,8 +248,9 @@ class TemplateService:
             fontName='Helvetica',
             fontSize=tam_enunciado,
             leading=leading_enunciado,
+            textColor=COR_TEXTO_ESCURO,
             alignment=TA_LEFT if is_adaptada else TA_JUSTIFY,
-            spaceAfter=6
+            spaceAfter=6,
         )
         estilo_opcao = ParagraphStyle(
             'Opcao',
@@ -196,8 +258,9 @@ class TemplateService:
             fontName='Helvetica',
             fontSize=tam_opcao,
             leading=tam_opcao + 4,
+            textColor=COR_TEXTO_ESCURO,
             leftIndent=14,
-            spaceAfter=4 if is_adaptada else 3
+            spaceAfter=4 if is_adaptada else 3,
         )
 
         elementos = []
@@ -207,50 +270,75 @@ class TemplateService:
         valor_formatado = f"{avaliacao.valor:.1f}".replace('.', ',')
 
         esc = TemplateService._escape_text
+        logo_elemento = TemplateService._carregar_logo_unifan(estilo_logo_fallback)
+
+        bloco_titulo_unifan = [
+            Paragraph("CENTRO UNIVERSITÁRIO NOBRE — UNIFAN", estilo_nome_ies),
+            Paragraph(
+                f"{esc(titulo_prova)}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
+                estilo_titulo_prova,
+            ),
+            Paragraph(
+                f"{esc(subtitulo_modalidade)} • Modelo: {esc(template.nome)}",
+                estilo_subtitulo,
+            ),
+        ]
+
+        largura_col_logo = 3.4 * cm
+        tabela_topo = Table(
+            [[logo_elemento, bloco_titulo_unifan]],
+            colWidths=[largura_col_logo, largura_util - largura_col_logo],
+        )
+        tabela_topo.setStyle(TableStyle([
+            ('BACKGROUND', (0, 0), (0, 0), colors.white),
+            ('BACKGROUND', (1, 0), (1, 0), COR_FUNDO_CABECALHO),
+            ('LINEAFTER', (0, 0), (0, 0), 0.75, COR_BORDA_SUAVE),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+            ('ALIGN', (0, 0), (0, 0), 'CENTER'),
+            ('TOPPADDING', (0, 0), (-1, -1), 7),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 7),
+            ('LEFTPADDING', (0, 0), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+        ]))
+
+        rotulo = lambda texto: f"<font color='#1E3278'><b>{texto}</b></font>"
+
         cabecalho_dados = [
+            [tabela_topo, '', ''],
             [
-                Paragraph(
-                    f"{esc(titulo_prova)}{' — [GABARITO DO DOCENTE]' if is_gabarito else ''}",
-                    estilo_instituicao
-                ),
-                '', ''
+                Paragraph(f"{rotulo('Curso:')} {esc(avaliacao.curso.nome)}", estilo_celula),
+                Paragraph(f"{rotulo('Semestre:')} {esc(avaliacao.semestre)}", estilo_celula),
+                Paragraph(f"{rotulo('Data:')} {data_formatada}", estilo_celula),
             ],
             [
-                Paragraph(f"{esc(subtitulo_modalidade)} • Modelo: {esc(template.nome)}", estilo_subtitulo),
-                '', ''
+                Paragraph(f"{rotulo('Disciplina:')} {esc(avaliacao.disciplina.nome)}", estilo_celula),
+                Paragraph(f"{rotulo('Docente:')} {esc(avaliacao.autor.nome)}", estilo_celula),
+                Paragraph(f"{rotulo('Valor:')} {valor_formatado} pts", estilo_celula),
             ],
             [
-                Paragraph(f"<b>Curso:</b> {esc(avaliacao.curso.nome)}", estilo_celula),
-                Paragraph(f"<b>Semestre:</b> {esc(avaliacao.semestre)}", estilo_celula),
-                Paragraph(f"<b>Data:</b> {data_formatada}", estilo_celula)
+                Paragraph(f"{rotulo('Estudante:')} ____________________________________", estilo_celula),
+                Paragraph(f"{rotulo('Matrícula:')} _______________", estilo_celula),
+                Paragraph(f"{rotulo('Nota:')} _________", estilo_celula),
             ],
-            [
-                Paragraph(f"<b>Disciplina:</b> {esc(avaliacao.disciplina.nome)}", estilo_celula),
-                Paragraph(f"<b>Docente:</b> {esc(avaliacao.autor.nome)}", estilo_celula),
-                Paragraph(f"<b>Valor:</b> {valor_formatado} pts", estilo_celula)
-            ],
-            [
-                Paragraph("<b>Estudante:</b> ____________________________________", estilo_celula),
-                Paragraph("<b>Matrícula:</b> _______________", estilo_celula),
-                Paragraph("<b>Nota:</b> _________", estilo_celula)
-            ]
         ]
 
         tabela_cabecalho = Table(
             cabecalho_dados,
-            colWidths=[largura_util * 0.50, largura_util * 0.28, largura_util * 0.22]
+            colWidths=[largura_util * 0.50, largura_util * 0.28, largura_util * 0.22],
         )
         tabela_cabecalho.setStyle(TableStyle([
             ('SPAN', (0, 0), (2, 0)),
-            ('SPAN', (0, 1), (2, 1)),
-            ('BACKGROUND', (0, 0), (2, 1), colors.HexColor('#f1f5f9')),
-            ('BOX', (0, 0), (-1, -1), 1, colors.HexColor('#334155')),
-            ('INNERGRID', (0, 2), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
-            ('LINEBELOW', (0, 1), (2, 1), 1, colors.HexColor('#334155')),
-            ('TOPPADDING', (0, 0), (-1, -1), 6),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
-            ('LEFTPADDING', (0, 0), (-1, -1), 8),
-            ('RIGHTPADDING', (0, 0), (-1, -1), 8),
+            ('LEFTPADDING', (0, 0), (2, 0), 0),
+            ('RIGHTPADDING', (0, 0), (2, 0), 0),
+            ('TOPPADDING', (0, 0), (2, 0), 0),
+            ('BOTTOMPADDING', (0, 0), (2, 0), 0),
+            ('BOX', (0, 0), (-1, -1), 1.1, COR_AZUL_UNIFAN),
+            ('LINEBELOW', (0, 0), (2, 0), 1.1, COR_AZUL_UNIFAN),
+            ('INNERGRID', (0, 1), (-1, -1), 0.5, COR_BORDA_SUAVE),
+            ('TOPPADDING', (0, 1), (-1, -1), 6),
+            ('BOTTOMPADDING', (0, 1), (-1, -1), 6),
+            ('LEFTPADDING', (0, 1), (-1, -1), 8),
+            ('RIGHTPADDING', (0, 1), (-1, -1), 8),
             ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ]))
         elementos.append(tabela_cabecalho)
@@ -263,7 +351,7 @@ class TemplateService:
             extras_instrucao.append("Instrumento formatado com fonte ampliada e espaçamento adaptado.")
 
         instrucoes_texto = (
-            "<b>Instruções:</b> Leia atentamente cada questão antes de responder. "
+            f"{rotulo('Instruções:')} Leia atentamente cada questão antes de responder. "
             "Questões objetivas possuem apenas uma alternativa correta e não permitem rasuras. "
             "Respostas discursivas devem ser redigidas com caneta esferográfica azul ou preta. "
             + " ".join(extras_instrucao)
@@ -273,8 +361,9 @@ class TemplateService:
             colWidths=[largura_util]
         )
         tabela_instrucoes.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8fafc')),
-            ('BOX', (0, 0), (-1, -1), 0.5, colors.HexColor('#cbd5e1')),
+            ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#F8FAFC')),
+            ('BOX', (0, 0), (-1, -1), 0.5, COR_BORDA_SUAVE),
+            ('LINEBEFORE', (0, 0), (0, -1), 2.5, COR_VERDE_UNIFAN),
             ('TOPPADDING', (0, 0), (-1, -1), 5),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
             ('LEFTPADDING', (0, 0), (-1, -1), 8),
@@ -300,9 +389,9 @@ class TemplateService:
                     letra = letras[op_idx] if op_idx < len(letras) else '-'
                     texto_opcao = esc(op.texto)
                     if is_gabarito and op.correta:
-                        texto_op = f"<b><font color='#15803d'>({letra}) {texto_opcao} [CORRETA]</font></b>"
+                        texto_op = f"<b><font color='#167943'>({letra}) {texto_opcao} [CORRETA]</font></b>"
                     else:
-                        texto_op = f"<b>({letra})</b> {texto_opcao}"
+                        texto_op = f"<b><font color='#1E3278'>({letra})</font></b> {texto_opcao}"
                     bloco_questao.append(Paragraph(texto_op, estilo_opcao))
             else:
                 if is_gabarito:
@@ -322,7 +411,7 @@ class TemplateService:
                         rowHeights=[altura_linha] * qtd_linhas
                     )
                     tabela_linhas.setStyle(TableStyle([
-                        ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor('#94a3b8')),
+                        ('LINEBELOW', (0, 0), (-1, -1), 0.5, colors.HexColor('#94A3B8')),
                     ]))
                     bloco_questao.append(Spacer(1, 0.1 * cm))
                     bloco_questao.append(tabela_linhas)
@@ -332,13 +421,17 @@ class TemplateService:
 
         def desenhar_rodape(canvas_obj, doc_obj):
             canvas_obj.saveState()
+            canvas_obj.setStrokeColor(COR_AZUL_UNIFAN)
+            canvas_obj.setLineWidth(0.75)
+            canvas_obj.line(1.8 * cm, 1.55 * cm, A4[0] - 1.8 * cm, 1.55 * cm)
             canvas_obj.setFont('Helvetica', 8)
-            canvas_obj.setFillColor(colors.HexColor('#64748b'))
+            canvas_obj.setFillColor(colors.HexColor('#475569'))
             canvas_obj.drawString(
                 1.8 * cm,
                 1.1 * cm,
-                f"{avaliacao.disciplina.nome} • {avaliacao.tipo} ({avaliacao.semestre})"
+                f"UNIFAN • {avaliacao.disciplina.nome} • {avaliacao.tipo} ({avaliacao.semestre})"
             )
+            canvas_obj.setFillColor(COR_AZUL_UNIFAN)
             canvas_obj.drawRightString(A4[0] - 1.8 * cm, 1.1 * cm, f"Página {doc_obj.page}")
             canvas_obj.restoreState()
 
