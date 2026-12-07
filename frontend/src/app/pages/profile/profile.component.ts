@@ -1,5 +1,6 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { AsyncPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize, switchMap } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
@@ -9,34 +10,37 @@ import { UiFeedbackService } from '../../core/services/ui-feedback.service';
 @Component({
   selector: 'app-profile',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [AsyncPipe, NgClass, FormsModule],
   template: `
-    <div class="max-w-4xl mx-auto space-y-6" *ngIf="authService.currentUser$ | async as user">
-      <div class="border-b border-slate-200 pb-5">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Configurações da Conta</span>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">Meu Perfil</h1>
-        <p class="text-xs text-slate-500 mt-1">Atualize seus dados cadastrais e mantenha sua senha de acesso segura.</p>
-      </div>
-      
-      <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-center gap-4">
-          <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold text-xl uppercase shrink-0">
-            {{ user.nome.charAt(0) }}
-          </div>
-          <div>
-            <h2 class="text-base font-bold text-slate-900">{{ user.nome }}</h2>
-            <p class="text-xs text-slate-500">{{ user.email }}</p>
-            <div class="mt-2 flex items-center gap-2">
-              <span [ngClass]="user.tipo === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border">
-                {{ user.tipo === 'admin' ? 'Administrador' : 'Docente / Autor' }}
-              </span>
-              <span *ngIf="user.tipo !== 'admin'" class="text-[11px] text-slate-400">
-                {{ user.cursos?.length || 0 }} curso(s) e {{ user.disciplinas?.length || 0 }} disciplina(s) vinculada(s)
-              </span>
+    @if (authService.currentUser$ | async; as user) {
+      <div class="max-w-4xl mx-auto space-y-6">
+        <div class="border-b border-slate-200 pb-5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-blue-600">Configurações da Conta</span>
+          <h1 class="text-2xl font-bold tracking-tight text-slate-900 mt-0.5">Meu Perfil</h1>
+          <p class="text-xs text-slate-500 mt-1">Atualize seus dados cadastrais e mantenha sua senha de acesso segura.</p>
+        </div>
+        
+        <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-bold text-xl uppercase shrink-0">
+              {{ user.nome.charAt(0) }}
+            </div>
+            <div>
+              <h2 class="text-base font-bold text-slate-900">{{ user.nome }}</h2>
+              <p class="text-xs text-slate-500">{{ user.email }}</p>
+              <div class="mt-2 flex items-center gap-2">
+                <span [ngClass]="user.tipo === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border">
+                  {{ user.tipo === 'admin' ? 'Administrador' : 'Docente / Autor' }}
+                </span>
+                @if (user.tipo !== 'admin') {
+                  <span class="text-[11px] text-slate-400">
+                    {{ user.cursos?.length || 0 }} curso(s) e {{ user.disciplinas?.length || 0 }} disciplina(s) vinculada(s)
+                  </span>
+                }
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-2xs space-y-5">
@@ -84,9 +88,11 @@ import { UiFeedbackService } from '../../core/services/ui-feedback.service';
             <div>
               <label class="block font-semibold text-slate-700 mb-1.5">Confirmar nova senha</label>
               <input type="password" [(ngModel)]="confirmarSenha" name="confirmarSenha" required placeholder="Repita a nova senha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition" />
-              <p *ngIf="confirmarSenha && novaSenha !== confirmarSenha" class="text-[11px] text-rose-600 mt-1">
-                As senhas informadas não coincidem.
-              </p>
+              @if (confirmarSenha && novaSenha !== confirmarSenha) {
+                <p class="text-[11px] text-rose-600 mt-1">
+                  As senhas informadas não coincidem.
+                </p>
+              }
             </div>
 
             <div class="pt-2 flex justify-end">
@@ -98,12 +104,14 @@ import { UiFeedbackService } from '../../core/services/ui-feedback.service';
         </div>
       </div>
     </div>
+    }
   `
 })
 export class ProfileComponent implements OnInit {
   public authService = inject(AuthService);
   private userService = inject(UserService);
   private ui = inject(UiFeedbackService);
+  private destroyRef = inject(DestroyRef);
 
   nome = '';
   email = '';
@@ -116,11 +124,14 @@ export class ProfileComponent implements OnInit {
   savingPassword = signal(false);
 
   ngOnInit(): void {
-    const user = this.authService.getCurrentUser();
-    if (user) {
-      this.nome = user.nome;
-      this.email = user.email;
-    }
+    this.authService.currentUser$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(user => {
+        if (user && !this.nome && !this.email) {
+          this.nome = user.nome;
+          this.email = user.email;
+        }
+      });
   }
 
   salvarDados(): void {

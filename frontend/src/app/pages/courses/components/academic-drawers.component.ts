@@ -1,14 +1,14 @@
 import { Component, input, output } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Curso, Disciplina } from '../../../models/api.models';
 
 @Component({
   selector: 'app-academic-drawers',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   template: `
-    <div *ngIf="mode() === 'curso'" (click)="close.emit()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    @if (mode() === 'curso') {
+      <div (click)="close.emit()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
       <div (click)="$event.stopPropagation()" class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div class="px-7 pt-6 pb-4 flex items-start justify-between border-b border-slate-100">
           <div>
@@ -56,8 +56,10 @@ import { Curso, Disciplina } from '../../../models/api.models';
         </form>
       </div>
     </div>
-    
-    <div *ngIf="mode() === 'disciplina'" (click)="close.emit()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
+    }
+
+    @if (mode() === 'disciplina') {
+      <div (click)="close.emit()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs">
       <div (click)="$event.stopPropagation()" class="bg-white w-full max-w-lg rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         <div class="px-7 pt-6 pb-4 flex items-start justify-between border-b border-slate-100">
           <div>
@@ -75,7 +77,9 @@ import { Curso, Disciplina } from '../../../models/api.models';
             <select [(ngModel)]="discForm().curso_id" name="discCurso" required
               class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition">
               <option [ngValue]="0" disabled>Selecione um curso</option>
-              <option *ngFor="let c of cursos()" [ngValue]="c.id">{{ c.nome }}</option>
+              @for (c of cursos(); track c.id) {
+                <option [ngValue]="c.id">{{ c.nome }}</option>
+              }
             </select>
           </div>
 
@@ -119,6 +123,7 @@ import { Curso, Disciplina } from '../../../models/api.models';
         </form>
       </div>
     </div>
+    }
   `
 })
 export class AcademicDrawersComponent {

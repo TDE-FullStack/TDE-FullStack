@@ -85,4 +85,7 @@ def test_create_and_get_evaluation_success(client, user_token, setup_eval_contex
 
     response = client.get(f'/api/evaluations/{eval_id}', headers=auth(user_token))
     assert response.status_code == 200
-    assert response.get_json()["valor"] == 10.0
+    data = response.get_json()
+    assert data["valor"] == 10.0
+    assert data["docente"] == "user"
+    assert data["data_elaboracao"] is not None

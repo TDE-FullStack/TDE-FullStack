@@ -24,15 +24,11 @@ Este guia reúne o passo a passo completo para **subir o backend e o frontend, i
 
 ## 2. Passo a Passo para Executar o Projeto
 
-O repositório está dividido em duas pastas principais: `backend/` (API Flask) e `frontend/` (Aplicação Web Angular).
+A API Flask fica na **raiz** do repositório (`app/`, `run.py`, `scripts/`) e a aplicação web Angular fica na pasta `frontend/`.
 
 ### 2.1. Subir o Backend (API Flask)
 
-Abra um terminal na pasta `backend/`:
-
-```powershell
-cd backend
-```
+Abra um terminal na **raiz do projeto**:
 
 #### Criar e ativar o ambiente virtual
 
@@ -71,6 +67,7 @@ Conteúdo esperado do `.env`:
 ```env
 DB_URL="sqlite:///instance/tde1.sqlite"
 JWT_SECRET="troque-por-um-segredo-aleatorio-de-32-caracteres-ou-mais"
+CORS_ORIGINS="http://localhost:4200,http://127.0.0.1:4200"
 AUTO_INIT_DB="true"
 
 # Credenciais do administrador criado pelo seed (scripts/init_db.py)
@@ -86,10 +83,10 @@ python scripts/init_db.py
 
 Esse comando é idempotente (**não apaga dados existentes**) e prepara:
 - a pasta `instance/` e todas as tabelas do banco SQLite;
-- o usuário **Administrador** padrão (`admin@email.com` / `admin123`);
-- cursos, disciplinas e templates iniciais de demonstração.
+- o usuário **Administrador** padrão (`admin@email.com` / `admin123`) e um docente de exemplo (`autor@email.com` / `autor123`);
+- cursos, disciplinas e template oficial de demonstração.
 
-> Para recriar o banco do zero a qualquer momento, apague `backend/instance/tde1.sqlite` e rode `python scripts/init_db.py` novamente.
+> Para recriar o banco do zero a qualquer momento, apague `instance/tde1.sqlite` e rode `python scripts/init_db.py` novamente.
 
 #### Iniciar o servidor da API
 
@@ -150,18 +147,21 @@ Legenda: 🔓 público · 🔐 requer JWT · 👑 apenas Admin
 
 | Domínio | Método | Rota | Acesso | Descrição |
 |---|---|---|---|---|
-| **Sistema** | `GET` | `/` | 🔓 | Health check (`{"status": "online"}`) |
+| **Sistema** | `GET` | `/` | 🔐 | Health check (`{"status": "online"}`) |
 | **Auth** | `POST` | `/api/login` | 🔓 | Autentica e retorna o token JWT |
-| **Cursos** | `GET` | `/api/courses` | 🔓 | Lista cursos (paginado: `?page=&size=`) |
+| **Cursos** | `GET` | `/api/courses` | 🔐 | Lista cursos (paginado: `?page=&size=`) |
+| **Cursos** | `GET` | `/api/courses/<id>/disciplines` | 🔐 | Lista disciplinas de um curso (paginado) |
 | **Cursos** | `POST / PUT / DELETE` | `/api/courses` (`/<id>`) | 👑 | Cria, atualiza ou remove curso |
-| **Disciplinas** | `GET` | `/api/disciplines` | 🔓 | Lista disciplinas (paginado) |
+| **Disciplinas** | `GET` | `/api/disciplines` | 🔐 | Lista disciplinas (paginado) |
 | **Disciplinas** | `POST / PUT / DELETE` | `/api/disciplines` (`/<id>`) | 👑 | Cria, atualiza ou remove disciplina |
-| **Questões** | `GET` | `/api/disciplines/<id>/questions` | 🔐 | Lista questões de uma disciplina (paginado) |
+| **Questões** | `GET` | `/api/questions` | 🔐 | Lista questões com filtros (`?disciplina_id=&tipo=&dificuldade=&search=&page=&size=`) |
+| **Questões** | `GET` | `/api/disciplines/<id>/questions` | 🔐 | Lista questões de uma disciplina (paginado e filtrável) |
 | **Questões** | `POST / PUT / DELETE` | `/api/questions` (`/<id>`) | 🔐 | Cria, edita ou remove questão (autor/admin) |
 | **Avaliações** | `GET` | `/api/evaluations` | 🔐 | Lista avaliações (paginado) |
-| **Avaliações** | `POST / DELETE` | `/api/evaluations` (`/<id>`) | 🔐 | Cria ou remove avaliação (autor/admin) |
+| **Avaliações** | `GET` | `/api/disciplines/<id>/evaluations` | 🔐 | Lista avaliações de uma disciplina (paginado) |
+| **Avaliações** | `POST / PUT / DELETE` | `/api/evaluations` (`/<id>`) | 🔐 | Cria, edita ou remove avaliação (autor/admin) |
 | **Exportação** | `POST` | `/api/evaluations/<id>/generate-pdf` | 🔐 | Gera o arquivo PDF da avaliação |
-| **Templates** | `GET / POST / DELETE` | `/api/templates` (`/<id>`) | 🔐 / 👑 | Lista ou gerencia templates de PDF |
+| **Templates** | `GET / POST / PUT / DELETE` | `/api/templates` (`/<id>`) | 🔐 / 👑 | Lista (`GET`) ou gerencia (`POST/PUT/DELETE`) templates de PDF |
 | **Usuários** | `GET / POST / DELETE` | `/api/users` (`/<id>`) | 👑 | Lista, cria ou remove usuários |
 | **Usuários** | `PUT` | `/api/users/<id>` | 🔐 | Atualiza `nome`/`email` do próprio usuário |
 | **Usuários** | `PUT` | `/api/users/<id>/change-password` | 🔐 | Altera a própria senha |
@@ -171,12 +171,20 @@ Legenda: 🔓 público · 🔐 requer JWT · 👑 apenas Admin
 
 ---
 
-## 6. Testes Automatizados (Backend)
+## 6. Testes Automatizados
 
-A suíte de testes utiliza **Pytest** com banco SQLite em memória (isolado do banco local). A partir da pasta `backend/`:
+### Backend (Pytest)
+A suíte de testes utiliza **Pytest** com banco SQLite em memória (isolado do banco local). A partir da **raiz do projeto**:
 
 ```bash
 python -m pytest -v
+```
+
+### Frontend (Angular + Vitest)
+A partir da pasta `frontend/`:
+
+```bash
+npx ng test --no-watch
 ```
 
 ---
@@ -187,13 +195,14 @@ python -m pytest -v
 - **Python 3** & **Flask 3**
 - **Flask-SQLAlchemy** (SQLAlchemy 2.0) & **SQLite**
 - **Flask-JWT-Extended** (autenticação via Bearer Token)
-- **WeasyPrint / ReportLab** (geração de PDFs a partir de templates)
+- **ReportLab** (geração dinâmica de PDFs das avaliações e gabaritos)
 - **Pytest** (testes automatizados)
 
 ### Frontend
-- **Angular** (Standalone Components & Signals)
+- **Angular** (Standalone Components, Signals e Control Flow `@if`/`@for`)
 - **TypeScript** & **RxJS**
 - **Tailwind CSS**
+- **Vitest** (testes unitários)
 
 ---
 
@@ -201,26 +210,27 @@ python -m pytest -v
 
 ```
 /
-├── backend/
-│   ├── app/
-│   │   ├── models/       # Entidades SQLAlchemy (Usuario, Curso, Disciplina, Questao, Avaliacao, Template)
-│   │   ├── routes/       # Blueprints REST (/api/...)
-│   │   ├── services/     # Regras de negócio e geração de PDF
-│   │   ├── templates/    # Templates HTML/PDF das provas
-│   │   ├── utils.py      # Decoradores (@admin_required) e paginação
-│   │   └── __init__.py   # Application Factory e CORS
-│   ├── scripts/
-│   │   └── init_db.py    # Seed inicial do banco SQLite
-│   ├── tests/            # Testes automatizados (Pytest)
-│   ├── requirements.txt  # Dependências Python
-│   └── run.py            # Entry point da API (porta 5001)
+├── app/
+│   ├── models/       # Entidades SQLAlchemy (Usuario, Curso, Disciplina, Questao, Avaliacao, Template)
+│   ├── routes/       # Blueprints REST (/api/...)
+│   ├── services/     # Regras de negócio e geração de PDF (ReportLab)
+│   ├── errors.py     # Handlers padronizados de erro em JSON (HTTP e JWT)
+│   ├── utils.py      # Decoradores (@admin_required), paginação e validação
+│   └── __init__.py   # Application Factory, user_lookup_loader e CORS
+├── scripts/
+│   └── init_db.py    # Seed inicial do banco SQLite
+├── tests/            # Testes automatizados (Pytest)
 ├── frontend/
-│   ├── src/app/
-│   │   ├── core/         # Guards, Interceptor JWT e Services HTTP
-│   │   ├── models/       # Interfaces TypeScript
-│   │   ├── pages/        # Login, Dashboard, Courses, Questions, Exams, Users e Profile
-│   │   └── shared/       # Componentes globais (Toasts, Modais de Confirmação e Barra de Progresso)
-│   └── package.json      # Dependências Angular e scripts
+│   ├── src/
+│   │   ├── environments/ # URLs da API por ambiente
+│   │   └── app/
+│   │       ├── core/     # Guards, Interceptor JWT e Services HTTP
+│   │       ├── models/   # Interfaces TypeScript
+│   │       ├── pages/    # Login, Dashboard, Courses, Questions, Exams, Users e Profile
+│   │       └── shared/   # Componentes globais (Toasts, Modais de Confirmação e Barra de Progresso)
+│   └── package.json      # Dependências Angular, Tailwind CSS e scripts
+├── requirements.txt  # Dependências Python
+├── run.py            # Entry point da API (porta 5001)
 └── README.md
 ```
 
@@ -230,8 +240,8 @@ python -m pytest -v
 
 | Sintoma | Causa provável | Solução |
 |---|---|---|
-| `RuntimeError: Variaveis de ambiente obrigatorias ausentes` | `.env` não existe em `backend/` | Copie `.env.example` para `.env` e preencha `DB_URL` e `JWT_SECRET` |
-| Frontend não carrega dados ou exibe erro de rede | Backend Flask não está rodando na porta `5001` | Inicie `python run.py` dentro de `backend/` antes de acessar o frontend |
+| `RuntimeError: Variaveis de ambiente obrigatorias ausentes` | `.env` não existe na raiz | Copie `.env.example` para `.env` e preencha `DB_URL` e `JWT_SECRET` |
+| Frontend não carrega dados ou exibe erro de rede | Backend Flask não está rodando na porta `5001` | Inicie `python run.py` na raiz antes de acessar o frontend |
 | `401 Unauthorized` | Token expirado ou ausente | Faça login novamente pela tela `/login` |
-| Login falha com `admin@email.com` | Banco ainda não foi populado | Rode `python scripts/init_db.py` dentro de `backend/` |
-| Quero resetar todos os dados | Dados de teste antigos | Apague `backend/instance/tde1.sqlite` e rode `python scripts/init_db.py` |
+| Login falha com `admin@email.com` | Banco ainda não foi populado | Rode `python scripts/init_db.py` na raiz |
+| Quero resetar todos os dados | Dados de teste antigos | Apague `instance/tde1.sqlite` e rode `python scripts/init_db.py` |

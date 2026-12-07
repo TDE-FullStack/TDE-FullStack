@@ -1,5 +1,4 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { finalize } from 'rxjs';
 import { AcademicService } from '../../core/services/academic.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -13,7 +12,6 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
   selector: 'app-courses',
   standalone: true,
   imports: [
-    CommonModule,
     CourseSidebarComponent,
     DisciplineTableComponent,
     AcademicDrawersComponent
@@ -27,64 +25,74 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
           <p class="text-xs text-slate-500 mt-1">Selecione um curso à esquerda para filtrar ou gerenciar suas disciplinas.</p>
         </div>
 
-        <div *ngIf="authService.isAdmin()" class="flex items-center gap-2.5">
-          <button (click)="abrirDrawerCurso()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            + Novo Curso
-          </button>
-          <button (click)="abrirDrawerDisciplina()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
-            + Nova Disciplina
-          </button>
-        </div>
+        @if (authService.isAdmin()) {
+          <div class="flex items-center gap-2.5">
+            <button (click)="abrirDrawerCurso()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:border-blue-300 hover:text-blue-600 shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              + Novo Curso
+            </button>
+            <button (click)="abrirDrawerDisciplina()" [disabled]="submitting()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 shadow-sm shadow-blue-600/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+              + Nova Disciplina
+            </button>
+          </div>
+        }
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div class="lg:col-span-4">
-          <ng-container *ngIf="!loadingCursos(); else skeletonSidebar">
+          @if (!loadingCursos()) {
             <app-course-sidebar
               [cursos]="cursos()"
-              [disciplinas]="disciplinas()"
+              [disciplinas]="todasDisciplinas()"
               [selectedCursoId]="selectedCursoId()"
               [isAdmin]="authService.isAdmin()"
-              (selectCurso)="selectedCursoId.set($event)"
+              [page]="cursoPage()"
+              [totalPages]="cursoTotalPages()"
+              [totalCursos]="totalCursos()"
+              (selectCurso)="selecionarCurso($event)"
+              (pageChange)="mudarPaginaCurso($event)"
               (editCurso)="editarCurso($event)"
               (deleteCurso)="excluirCurso($event)"
             />
-          </ng-container>
-
-          <ng-template #skeletonSidebar>
+          } @else {
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 animate-pulse">
               <div class="h-4 w-24 bg-slate-200 rounded mb-4"></div>
-              <div *ngFor="let i of [1, 2, 3, 4]" class="h-11 bg-slate-100 rounded-xl"></div>
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="h-11 bg-slate-100 rounded-xl"></div>
+              }
             </div>
-          </ng-template>
+          }
         </div>
 
         <div class="lg:col-span-8">
-          <ng-container *ngIf="!loadingDisciplinas(); else skeletonTable">
+          @if (!loadingDisciplinas()) {
             <app-discipline-table
               [titulo]="cursoSelecionadoNome()"
               [disciplinas]="disciplinasFiltradas()"
-              [cursos]="cursos()"
+              [cursos]="todosCursos()"
               [mostrarColunaCurso]="selectedCursoId() === null"
               [busca]="buscaDisciplina()"
               [isAdmin]="authService.isAdmin()"
+              [page]="discPage()"
+              [totalPages]="discTotalPages()"
+              [totalItens]="totalDisciplinas()"
               (buscaChange)="buscaDisciplina.set($event)"
+              (pageChange)="mudarPaginaDisciplina($event)"
               (editDisciplina)="editarDisciplina($event)"
               (deleteDisciplina)="excluirDisciplina($event)"
             />
-          </ng-container>
-
-          <ng-template #skeletonTable>
+          } @else {
             <div class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 animate-pulse">
               <div class="flex items-center justify-between">
                 <div class="h-5 w-44 bg-slate-200 rounded"></div>
                 <div class="h-8 w-52 bg-slate-100 rounded-xl"></div>
               </div>
               <div class="space-y-2.5 pt-2">
-                <div *ngFor="let i of [1, 2, 3, 4, 5]" class="h-12 bg-slate-100 rounded-xl"></div>
+                @for (i of [1, 2, 3, 4, 5]; track i) {
+                  <div class="h-12 bg-slate-100 rounded-xl"></div>
+                }
               </div>
             </div>
-          </ng-template>
+          }
         </div>
       </div>
     </div>
@@ -92,7 +100,7 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
     <app-academic-drawers
       [mode]="drawerMode()"
       [editingId]="editingId()"
-      [cursos]="cursos()"
+      [cursos]="todosCursos()"
       [cursoForm]="cursoForm"
       [discForm]="discForm"
       (close)="fecharDrawer()"
@@ -107,11 +115,23 @@ export class CoursesComponent implements OnInit {
   public authService = inject(AuthService);
 
   cursos = signal<Curso[]>([]);
+  todosCursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
+  todasDisciplinas = signal<Disciplina[]>([]);
 
   loadingCursos = signal(true);
   loadingDisciplinas = signal(true);
   submitting = signal(false);
+
+  cursoPage = signal(1);
+  cursoPageSize = 10;
+  cursoTotalPages = signal(1);
+  totalCursos = signal(0);
+
+  discPage = signal(1);
+  discPageSize = 10;
+  discTotalPages = signal(1);
+  totalDisciplinas = signal(0);
 
   selectedCursoId = signal<number | null>(null);
   buscaDisciplina = signal<string>('');
@@ -122,20 +142,18 @@ export class CoursesComponent implements OnInit {
   discForm: Partial<Disciplina> = { nome: '', curso_id: 0, carga_horaria: 60, turno: 'Noturno', descricao: '' };
 
   disciplinasFiltradas = computed(() => {
-    const cursoId = this.selectedCursoId();
     const termo = this.buscaDisciplina().toLowerCase().trim();
 
     return this.disciplinas().filter(d => {
-      const matchCurso = cursoId === null || d.curso_id === cursoId;
-      const matchTexto = !termo || d.nome.toLowerCase().includes(termo);
-      return matchCurso && matchTexto;
+      return !termo || d.nome.toLowerCase().includes(termo);
     });
   });
 
   cursoSelecionadoNome = computed(() => {
     const id = this.selectedCursoId();
     if (id === null) return 'Todas as Disciplinas';
-    return this.cursos().find(c => c.id === id)?.nome || 'Disciplinas';
+    const catalogo = this.todosCursos().length ? this.todosCursos() : this.cursos();
+    return catalogo.find(c => c.id === id)?.nome || 'Disciplinas';
   });
 
   ngOnInit(): void {
@@ -143,22 +161,71 @@ export class CoursesComponent implements OnInit {
   }
 
   carregarDados(): void {
-    this.loadingCursos.set(true);
-    this.loadingDisciplinas.set(true);
+    this.carregarCursos();
+    this.carregarDisciplinas();
+    this.carregarCatalogosCompletos();
+  }
 
-    this.academicService.getCursos()
+  carregarCatalogosCompletos(): void {
+    this.academicService.getCursos(1, 100).subscribe({
+      next: res => this.todosCursos.set(res.items)
+    });
+    this.academicService.getDisciplinas(1, 100).subscribe({
+      next: res => this.todasDisciplinas.set(res.items)
+    });
+  }
+
+  carregarCursos(): void {
+    this.loadingCursos.set(true);
+    this.academicService.getCursos(this.cursoPage(), this.cursoPageSize)
       .pipe(finalize(() => this.loadingCursos.set(false)))
       .subscribe({
-        next: res => this.cursos.set(res.items),
+        next: res => {
+          this.cursos.set(res.items);
+          this.totalCursos.set(res.total);
+          this.cursoTotalPages.set(res.pages || 1);
+          this.cursoPage.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar cursos', err.error?.error || 'Não foi possível buscar os cursos.')
       });
+  }
 
-    this.academicService.getDisciplinas()
+  carregarDisciplinas(): void {
+    this.loadingDisciplinas.set(true);
+    const cursoId = this.selectedCursoId();
+    const req$ = cursoId === null
+      ? this.academicService.getDisciplinas(this.discPage(), this.discPageSize)
+      : this.academicService.getDisciplinasPorCurso(cursoId, this.discPage(), this.discPageSize);
+
+    req$
       .pipe(finalize(() => this.loadingDisciplinas.set(false)))
       .subscribe({
-        next: res => this.disciplinas.set(res.items),
+        next: res => {
+          this.disciplinas.set(res.items);
+          this.totalDisciplinas.set(res.total);
+          this.discTotalPages.set(res.pages || 1);
+          this.discPage.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
       });
+  }
+
+  selecionarCurso(cursoId: number | null): void {
+    this.selectedCursoId.set(cursoId);
+    this.discPage.set(1);
+    this.carregarDisciplinas();
+  }
+
+  mudarPaginaCurso(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.cursoTotalPages()) return;
+    this.cursoPage.set(novaPagina);
+    this.carregarCursos();
+  }
+
+  mudarPaginaDisciplina(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.discTotalPages()) return;
+    this.discPage.set(novaPagina);
+    this.carregarDisciplinas();
   }
 
   fecharDrawer(): void {
@@ -226,9 +293,10 @@ export class CoursesComponent implements OnInit {
 
   abrirDrawerDisciplina(): void {
     this.editingId.set(null);
+    const catalogoCursos = this.todosCursos().length ? this.todosCursos() : this.cursos();
     this.discForm = {
       nome: '',
-      curso_id: this.selectedCursoId() || this.cursos()[0]?.id || 0,
+      curso_id: this.selectedCursoId() || catalogoCursos[0]?.id || 0,
       carga_horaria: 60,
       turno: 'Noturno',
       descricao: ''

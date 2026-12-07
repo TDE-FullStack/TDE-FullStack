@@ -3,26 +3,33 @@ venv/
 .venv/
 env/
 
-# Cache e Compilação
+# Python: Cache, Compilação e Testes
 __pycache__/
-*.pyc
+*.py[cod]
 .pytest_cache/
-.postman/
+.coverage
+htmlcov/
 
 # Variáveis de Ambiente
 .env
+.env.*
+!.env.example
 
-# Banco de dados local
+# Banco de dados local e Logs
 *.db
 *.sqlite
 *.sqlite3
+*.log
 instance/
 
-# Configurações de SO e Editores
+# Configurações de SO, Editores e Ferramentas Locais
 .vscode/
 .idea/
-.DS_Store
+.postman/
 .clinerules
+.DS_Store
+Thumbs.db
+desktop.ini
 
 # Arquivos de Documentação
 docs_historico/
@@ -32,4 +39,3 @@ PLANO_DE_ACAO_TDE2.md
 Plano_Economia_de_Tokens.md
 Prompt_DEV_Pendencias.md
 Relatorio.md
-PLANO_DE_ACAO_TDE2.md

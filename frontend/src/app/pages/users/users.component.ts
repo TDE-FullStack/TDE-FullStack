@@ -1,5 +1,5 @@
 import { Component, OnInit, inject, signal, computed } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { UserService, CreateUsuarioPayload } from '../../core/services/user.service';
@@ -11,7 +11,7 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
 @Component({
   selector: 'app-users',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [NgClass, FormsModule],
   template: `
     <div class="space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-200 pb-5">
@@ -28,9 +28,9 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
       
       <div class="bg-white border border-slate-200/90 rounded-2xl p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
-          <input type="text" [(ngModel)]="busca" placeholder="Filtrar por nome ou e-mail..." class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition" />
+          <input type="text" [ngModel]="busca()" (ngModelChange)="busca.set($event)" placeholder="Filtrar por nome ou e-mail..." class="w-full sm:w-72 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition" />
 
-          <select [(ngModel)]="filtroPerfil" class="w-full sm:w-44 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
+          <select [ngModel]="filtroPerfil()" (ngModelChange)="filtroPerfil.set($event)" class="w-full sm:w-44 px-3.5 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600 transition">
             <option value="">Todos os perfis</option>
             <option value="autor">Docente / Autor</option>
             <option value="admin">Administrador</option>
@@ -42,102 +42,118 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
         </span>
       </div>
       
-      <div *ngIf="loading()" class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
-        <div *ngFor="let i of [1, 2, 3, 4]" class="h-14 bg-slate-100 rounded-xl"></div>
-      </div>
-      
-      <div *ngIf="!loading()" class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                <th class="py-3.5 px-5">Usuário</th>
-                <th class="py-3.5 px-4">Perfil</th>
-                <th class="py-3.5 px-4">Vínculos Acadêmicos</th>
-                <th class="py-3.5 px-5 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100 text-xs">
-              <tr *ngFor="let u of usuariosFiltrados()" class="hover:bg-slate-50/70 transition">
-                <td class="py-4 px-5">
-                  <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
-                      {{ u.nome.charAt(0) }}
-                    </div>
-                    <div>
-                      <p class="font-bold text-slate-900 flex items-center gap-2">
-                        <span>{{ u.nome }}</span>
-                        <span *ngIf="u.id === authService.getCurrentUser()?.id" class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
-                          Você
-                        </span>
-                      </p>
-                      <p class="text-slate-400 mt-0.5">{{ u.email }}</p>
-                    </div>
-                  </div>
-                </td>
+      @if (loading()) {
+        <div class="bg-white border border-slate-200/80 rounded-2xl p-5 space-y-3 animate-pulse">
+          @for (i of [1, 2, 3, 4]; track i) {
+            <div class="h-14 bg-slate-100 rounded-xl"></div>
+          }
+        </div>
+      } @else {
+        <div class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-slate-100 bg-slate-50/70 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <th class="py-3.5 px-5">Usuário</th>
+                  <th class="py-3.5 px-4">Perfil</th>
+                  <th class="py-3.5 px-4">Vínculos Acadêmicos</th>
+                  <th class="py-3.5 px-5 text-right">Ações</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100 text-xs">
+                @for (u of usuariosFiltrados(); track u.id) {
+                  <tr class="hover:bg-slate-50/70 transition">
+                    <td class="py-4 px-5">
+                      <div class="flex items-center gap-3">
+                        <div class="w-9 h-9 rounded-full bg-slate-900 text-white flex items-center justify-center font-bold text-xs uppercase shrink-0">
+                          {{ u.nome.charAt(0) }}
+                        </div>
+                        <div>
+                          <p class="font-bold text-slate-900 flex items-center gap-2">
+                            <span>{{ u.nome }}</span>
+                            @if (u.id === authService.getCurrentUser()?.id) {
+                              <span class="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full">
+                                Você
+                              </span>
+                            }
+                          </p>
+                          <p class="text-slate-400 mt-0.5">{{ u.email }}</p>
+                        </div>
+                      </div>
+                    </td>
 
-                <td class="py-4 px-4">
-                  <span [ngClass]="u.tipo === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border">
-                    {{ u.tipo === 'admin' ? 'Administrador' : 'Docente / Autor' }}
-                  </span>
-                </td>
-
-                <td class="py-4 px-4">
-                  <ng-container *ngIf="u.tipo === 'admin'; else vinculosDocente">
-                    <span class="text-slate-400 italic">Acesso global ao catálogo</span>
-                  </ng-container>
-                  <ng-template #vinculosDocente>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="bg-slate-100 text-slate-700 font-semibold px-2.5 py-1 rounded-lg">
-                        {{ u.cursos?.length || 0 }} curso(s)
+                    <td class="py-4 px-4">
+                      <span [ngClass]="u.tipo === 'admin' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'" class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border">
+                        {{ u.tipo === 'admin' ? 'Administrador' : 'Docente / Autor' }}
                       </span>
-                      <span class="bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg">
-                        {{ u.disciplinas?.length || 0 }} disciplina(s)
-                      </span>
-                    </div>
-                  </ng-template>
-                </td>
+                    </td>
 
-                <td class="py-4 px-5">
-                  <div class="flex items-center justify-end gap-2">
-                    <button *ngIf="u.tipo !== 'admin'" (click)="abrirModalVinculos(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100 transition cursor-pointer">
-                      Vínculos
-                    </button>
+                    <td class="py-4 px-4">
+                      @if (u.tipo === 'admin') {
+                        <span class="text-slate-400 italic">Acesso global ao catálogo</span>
+                      } @else {
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="bg-slate-100 text-slate-700 font-semibold px-2.5 py-1 rounded-lg">
+                            {{ u.cursos?.length || 0 }} curso(s)
+                          </span>
+                          <span class="bg-indigo-50 text-indigo-700 font-semibold px-2.5 py-1 rounded-lg">
+                            {{ u.disciplinas?.length || 0 }} disciplina(s)
+                          </span>
+                        </div>
+                      }
+                    </td>
 
-                    <button (click)="abrirModalSenha(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
-                      Redefinir Senha
-                    </button>
+                    <td class="py-4 px-5">
+                      <div class="flex items-center justify-end gap-2">
+                        @if (u.tipo !== 'admin') {
+                          <button (click)="abrirModalVinculos(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-blue-50 text-blue-600 hover:bg-blue-100 transition cursor-pointer">
+                            Vínculos
+                          </button>
+                        }
 
-                    <button *ngIf="u.id !== authService.getCurrentUser()?.id" (click)="excluirUsuario(u)" [disabled]="submitting()" class="px-3 py-1.5 rounded-xl font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-40">
-                      Excluir
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                        @if (u.id !== authService.getCurrentUser()?.id) {
+                          <button (click)="abrirModalSenha(u)" class="px-3 py-1.5 rounded-xl font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition cursor-pointer">
+                            Redefinir Senha
+                          </button>
+
+                          <button (click)="excluirUsuario(u)" [disabled]="submitting()" class="px-3 py-1.5 rounded-xl font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-40">
+                            Excluir
+                          </button>
+                        }
+                      </div>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          @if (usuariosFiltrados().length === 0) {
+            <div class="py-14 text-center space-y-1">
+              <p class="text-sm font-semibold text-slate-700">Nenhum usuário encontrado</p>
+              <p class="text-xs text-slate-400">Ajuste o filtro ou cadastre um novo usuário.</p>
+            </div>
+          }
         </div>
 
-        <div *ngIf="usuariosFiltrados().length === 0" class="py-14 text-center space-y-1">
-          <p class="text-sm font-semibold text-slate-700">Nenhum usuário encontrado</p>
-          <p class="text-xs text-slate-400">Ajuste o filtro ou cadastre um novo usuário.</p>
-        </div>
-      </div>
-      
-      <div *ngIf="!loading() && totalPages() > 1" class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
-        <span class="text-slate-500">Página {{ page() }} de {{ totalPages() }}</span>
-        <div class="flex items-center gap-2">
-          <button (click)="mudarPagina(page() - 1)" [disabled]="page() <= 1" class="px-3 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
-            <- Anterior
-          </button>
-          <button (click)="mudarPagina(page() + 1)" [disabled]="page() >= totalPages()" class="px-3 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
-            Próxima ->
-          </button>
-        </div>
-      </div>
+        @if (totalPages() > 1) {
+          <div class="flex items-center justify-between bg-white border border-slate-200/90 rounded-2xl px-5 py-3 text-xs">
+            <span class="text-slate-500">Página {{ page() }} de {{ totalPages() }}</span>
+            <div class="flex items-center gap-2">
+              <button (click)="mudarPagina(page() - 1)" [disabled]="page() <= 1" class="px-3 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                <- Anterior
+              </button>
+              <button (click)="mudarPagina(page() + 1)" [disabled]="page() >= totalPages()" class="px-3 py-1.5 rounded-xl border border-slate-200 font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+                Próxima ->
+              </button>
+            </div>
+          </div>
+        }
+      }
     </div>
     
-    <div *ngIf="novoModalOpen()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
+    @if (novoModalOpen()) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
       <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
         <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
           <div>
@@ -184,78 +200,94 @@ import { Curso, Disciplina, Usuario } from '../../models/api.models';
         </form>
       </div>
     </div>
+    }
     
-    <div *ngIf="senhaUser() as target" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
-      <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
-        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Redefinir Senha</h2>
-            <p class="text-xs text-slate-400 mt-0.5">Usuário: <strong class="text-slate-700">{{ target.nome }}</strong></p>
-          </div>
-          <button (click)="senhaUser.set(null)" class="text-slate-400 hover:text-slate-700 text-sm cursor-pointer">✕</button>
-        </div>
-
-        <form (ngSubmit)="confirmarResetSenha()" class="p-6 space-y-4 text-xs">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1.5">Nova senha</label>
-            <input type="password" [(ngModel)]="novaSenha" name="novaSenha" required minlength="6" placeholder="Digite a nova senha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600" />
-          </div>
-
-          <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
-            <button type="button" (click)="senhaUser.set(null)" class="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
-              Cancelar
-            </button>
-            <button type="submit" [disabled]="submitting() || novaSenha.length < 6" class="px-5 py-2 rounded-xl font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer disabled:opacity-50">
-              {{ submitting() ? 'Atualizando...' : 'Atualizar Senha' }}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-    
-    <div *ngIf="vinculoUser() as docente" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
-      <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden max-h-[90vh] flex flex-col">
-        <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Permissões Acadêmicas</span>
-            <h2 class="text-base font-bold text-slate-900">{{ docente.nome }}</h2>
-            <p class="text-xs text-slate-400">Marque ou desmarque os cursos e disciplinas aos quais este docente terá acesso.</p>
-          </div>
-          <button (click)="fecharModalVinculos()" class="text-slate-400 hover:text-slate-700 text-sm cursor-pointer">✕</button>
-        </div>
-
-        <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-          <div class="space-y-3">
-            <h3 class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Cursos ({{ docente.cursos?.length || 0 }})</h3>
-            <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
-              <label *ngFor="let c of todosCursos()" class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer" ngClass]="possuiCurso(docente, c.id) ? 'bg-blue-50/70 border-blue-200 text-blue-900' : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/70'">
-                <span class="font-medium pr-2">{{ c.nome }}</span>
-                <input type="checkbox" [checked]="possuiCurso(docente, c.id)" [disabled]="togglingLink()" (change)="toggleCurso(docente, c)" class="rounded text-blue-600 focus:ring-blue-500 cursor-pointer" />
-              </label>
+    @if (senhaUser(); as target) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
+        <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden">
+          <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Redefinir Senha</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Usuário: <strong class="text-slate-700">{{ target.nome }}</strong></p>
             </div>
+            <button (click)="senhaUser.set(null)" class="text-slate-400 hover:text-slate-700 text-sm cursor-pointer">✕</button>
           </div>
-          
-          <div class="space-y-3">
-            <h3 class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Disciplinas ({{ docente.disciplinas?.length || 0 }})</h3>
-            <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
-              <label
-                *ngFor="let d of todasDisciplinas()"
-                class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer"
-                [ngClass]="possuiDisciplina(docente, d.id) ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900' : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/70'">
-                <span class="font-medium pr-2">{{ d.nome }}</span>
-                <input type="checkbox" [checked]="possuiDisciplina(docente, d.id)" [disabled]="togglingLink()" (change)="toggleDisciplina(docente, d)" class="rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
-              </label>
-            </div>
-          </div>
-        </div>
 
-        <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end shrink-0">
-          <button (click)="fecharModalVinculos()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
-            Concluir
-          </button>
+          <form (ngSubmit)="confirmarResetSenha()" class="p-6 space-y-4 text-xs">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="block font-semibold text-slate-700">Nova senha</label>
+                <button type="button" (click)="novaSenha = SENHA_PADRAO" class="text-[11px] font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+                  Usar padrão ({{ SENHA_PADRAO }})
+                </button>
+              </div>
+              <input type="text" [(ngModel)]="novaSenha" name="novaSenha" required minlength="6" placeholder="Digite a nova senha" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:border-blue-600" />
+              <p class="text-[11px] text-slate-400 mt-1.5">
+                Senha padrão pré-definida: <strong class="text-slate-600">{{ SENHA_PADRAO }}</strong> (você pode manter a senha padrão ou informar outra com mín. 6 caracteres).
+              </p>
+            </div>
+
+            <div class="pt-3 flex items-center justify-end gap-2.5 border-t border-slate-100">
+              <button type="button" (click)="senhaUser.set(null)" class="px-4 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">
+                Cancelar
+              </button>
+              <button type="submit" [disabled]="submitting() || novaSenha.length < 6" class="px-5 py-2 rounded-xl font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer disabled:opacity-50">
+                {{ submitting() ? 'Atualizando...' : 'Atualizar Senha' }}
+              </button>
+            </div>
+          </form>
         </div>
       </div>
-    </div>
+    }
+    
+    @if (vinculoUser(); as docente) {
+      <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-xs">
+        <div class="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200/80 overflow-hidden max-h-[90vh] flex flex-col">
+          <div class="px-6 py-5 border-b border-slate-100 flex items-center justify-between shrink-0">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Permissões Acadêmicas</span>
+              <h2 class="text-base font-bold text-slate-900">{{ docente.nome }}</h2>
+              <p class="text-xs text-slate-400">Marque ou desmarque os cursos e disciplinas aos quais este docente terá acesso.</p>
+            </div>
+            <button (click)="fecharModalVinculos()" class="text-slate-400 hover:text-slate-700 text-sm cursor-pointer">✕</button>
+          </div>
+
+          <div class="p-6 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
+            <div class="space-y-3">
+              <h3 class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Cursos ({{ docente.cursos?.length || 0 }})</h3>
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                @for (c of todosCursos(); track c.id) {
+                  <label class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer" [ngClass]="possuiCurso(docente, c.id) ? 'bg-blue-50/70 border-blue-200 text-blue-900' : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/70'">
+                    <span class="font-medium pr-2">{{ c.nome }}</span>
+                    <input type="checkbox" [checked]="possuiCurso(docente, c.id)" [disabled]="togglingLink()" (change)="toggleCurso(docente, c)" class="rounded text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                  </label>
+                }
+              </div>
+            </div>
+            
+            <div class="space-y-3">
+              <h3 class="font-bold text-slate-800 uppercase tracking-wider text-[11px]">Disciplinas ({{ docente.disciplinas?.length || 0 }})</h3>
+              <div class="space-y-2 max-h-72 overflow-y-auto pr-1">
+                @for (d of todasDisciplinas(); track d.id) {
+                  <label
+                    class="flex items-center justify-between p-3 rounded-xl border transition cursor-pointer"
+                    [ngClass]="possuiDisciplina(docente, d.id) ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900' : 'bg-slate-50 border-slate-200/80 text-slate-700 hover:bg-slate-100/70'">
+                    <span class="font-medium pr-2">{{ d.nome }}</span>
+                    <input type="checkbox" [checked]="possuiDisciplina(docente, d.id)" [disabled]="togglingLink()" (change)="toggleDisciplina(docente, d)" class="rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                  </label>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="px-6 py-4 bg-slate-50/70 border-t border-slate-100 flex justify-end shrink-0">
+            <button (click)="fecharModalVinculos()" class="px-5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800 cursor-pointer">
+              Concluir
+            </button>
+          </div>
+        </div>
+      </div>
+    }
   `
 })
 export class UsersComponent implements OnInit {
@@ -274,8 +306,10 @@ export class UsersComponent implements OnInit {
 
   page = signal(1);
   totalPages = signal(1);
-  busca = '';
-  filtroPerfil = '';
+  busca = signal('');
+  filtroPerfil = signal('');
+
+  readonly SENHA_PADRAO = 'mudar123';
 
   novoModalOpen = signal(false);
   novoForm: CreateUsuarioPayload = { nome: '', email: '', senha: '', tipo: 'autor' };
@@ -286,8 +320,8 @@ export class UsersComponent implements OnInit {
   vinculoUser = signal<Usuario | null>(null);
 
   usuariosFiltrados = computed(() => {
-    const termo = this.busca.toLowerCase().trim();
-    const perfil = this.filtroPerfil;
+    const termo = this.busca().toLowerCase().trim();
+    const perfil = this.filtroPerfil();
 
     return this.usuarios().filter(u => {
       const matchTexto = !termo || u.nome.toLowerCase().includes(termo) || u.email.toLowerCase().includes(termo);
@@ -348,7 +382,7 @@ export class UsersComponent implements OnInit {
   }
 
   abrirModalSenha(user: Usuario): void {
-    this.novaSenha = '';
+    this.novaSenha = this.SENHA_PADRAO;
     this.senhaUser.set(user);
   }
 

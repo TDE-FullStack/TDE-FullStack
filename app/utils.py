@@ -5,6 +5,42 @@ from app import db
 from app.models.usuario import Usuario
 
 MAX_PAGE_SIZE = 100
+MAX_TEXT_LENGTH = 255
+
+
+def get_json_body():
+    """Lê o corpo JSON da requisição ou retorna erro 400 padronizado."""
+    data = request.get_json(silent=True)
+    if data is None:
+        return None, (jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400)
+    return data, None
+
+
+def paginate_response(paginated, serializer):
+    """Formata a estrutura padrão de resposta paginada."""
+    return {
+        "items": [serializer(item) for item in paginated.items],
+        "total": paginated.total,
+        "page": paginated.page,
+        "size": paginated.per_page,
+        "pages": paginated.pages,
+    }
+
+
+def validate_required_text(value, field_label, max_length=MAX_TEXT_LENGTH):
+    """Valida texto obrigatório não vazio dentro do limite de caracteres."""
+    if not isinstance(value, str) or not value.strip() or len(value) > max_length:
+        return None, f"{field_label} deve ser um texto não vazio de até {max_length} caracteres"
+    return value.strip(), None
+
+
+def validate_optional_text(value, field_name, max_length=MAX_TEXT_LENGTH):
+    """Valida texto opcional (None ou str dentro do limite de caracteres)."""
+    if value is None:
+        return None, None
+    if not isinstance(value, str) or len(value) > max_length:
+        return None, f"{field_name} deve ser um texto de até {max_length} caracteres"
+    return value, None
 
 
 def get_pagination_params(default_size=10, max_size=MAX_PAGE_SIZE):

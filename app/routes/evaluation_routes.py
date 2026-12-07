@@ -1,6 +1,6 @@
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from app.utils import get_pagination_params, no_content
+from app.utils import get_json_body, get_pagination_params, no_content
 from app.services.evaluation_service import EvaluationService
 
 evaluation_bp = Blueprint('evaluation', __name__)
@@ -8,9 +8,9 @@ evaluation_bp = Blueprint('evaluation', __name__)
 @evaluation_bp.route('/evaluations', methods=['POST'])
 @jwt_required()
 def create_evaluation():
-    data = request.get_json(silent=True)
-    if data is None:
-        return jsonify({"error": "Corpo da requisição inválido ou ausente"}), 400
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
     current_user_id = get_jwt_identity()
     result, status = EvaluationService.create(data, current_user_id)
     return jsonify(result), status
@@ -20,6 +20,16 @@ def create_evaluation():
 def get_evaluation(avaliacao_id):
     current_user_id = get_jwt_identity()
     result, status = EvaluationService.get_by_id(avaliacao_id, current_user_id)
+    return jsonify(result), status
+
+@evaluation_bp.route('/evaluations/<int:avaliacao_id>', methods=['PUT'])
+@jwt_required()
+def update_evaluation(avaliacao_id):
+    data, error_response = get_json_body()
+    if error_response:
+        return error_response
+    current_user_id = get_jwt_identity()
+    result, status = EvaluationService.update(avaliacao_id, data, current_user_id)
     return jsonify(result), status
 
 @evaluation_bp.route('/evaluations', methods=['GET'])

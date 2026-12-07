@@ -1,3 +1,4 @@
+from sqlalchemy.orm import selectinload
 from app import db
 from app.models.usuario import Usuario
 from app.models.curso import Curso
@@ -58,14 +59,18 @@ class UserService:
         if not isinstance(nome, str) or not nome.strip() or len(nome) > MAX_TEXT_LENGTH:
             return {"error": "nome deve ser um texto não vazio de até 255 caracteres"}, 400
 
-        if not isinstance(email, str) or '@' not in email or len(email) > MAX_TEXT_LENGTH:
+        if not isinstance(email, str):
+            return {"error": "email inválido"}, 400
+
+        normalized_email = email.strip().lower()
+        if '@' not in normalized_email or len(normalized_email) > MAX_TEXT_LENGTH:
             return {"error": "email inválido"}, 400
 
         if not isinstance(senha, str) or not senha.strip():
             return {"error": "Senha é obrigatória"}, 400
 
         existing = db.session.execute(
-            db.select(Usuario).filter_by(email=email)
+            db.select(Usuario).filter_by(email=normalized_email)
         ).scalar_one_or_none()
         if existing:
             return {"error": "Email já cadastrado"}, 400
@@ -74,7 +79,7 @@ class UserService:
         # @admin_required aplicado na rota. Não duplicar aqui.
 
         novo_usuario = Usuario(
-            email=email.strip().lower(),
+            email=normalized_email,
             nome=nome.strip(),
             tipo=tipo
         )
@@ -109,13 +114,16 @@ class UserService:
         return {"message": "Dados atualizados com sucesso"}, 200
 
     @staticmethod
-    def delete_user(user_id):
+    def delete_user(user_id, current_user_id=None):
+        if current_user_id is not None and str(user_id) == str(current_user_id):
+            return {"error": "Não é possível remover o próprio usuário"}, 400
+
         user = db.session.get(Usuario, user_id)
         if not user:
             return {"error": "Usuário não encontrado"}, 404
         
-        has_questoes = hasattr(user, 'questoes') and getattr(user, 'questoes', None)
-        has_avaliacoes = hasattr(user, 'avaliacoes') and getattr(user, 'avaliacoes', None)
+        has_questoes = user.questoes.first() is not None
+        has_avaliacoes = user.avaliacoes.first() is not None
         if has_questoes or has_avaliacoes:
             return {"error": "Não é possível remover usuário com questões ou avaliações cadastradas"}, 400
 
@@ -126,12 +134,15 @@ class UserService:
         return None, 204
 
     @staticmethod
-    def reset_password(user_id, data):
+    def reset_password(user_id, data, current_user_id=None):
         if not isinstance(data, dict):
             return {"error": "Dados inválidos"}, 400
         nova_senha = data.get('nova_senha')
         if not isinstance(nova_senha, str) or not nova_senha.strip():
             return {"error": "Nova senha deve ser um texto não vazio"}, 400
+
+        if current_user_id is not None and str(user_id) == str(current_user_id):
+            return {"error": "Apenas a senha de outro usuário pode ser resetada por aqui"}, 400
 
         user = db.session.get(Usuario, user_id)
         if not user:
@@ -170,7 +181,12 @@ class UserService:
 
     @staticmethod
     def get_all_users(page, size):
-        paginated = Usuario.query.paginate(page=page, per_page=size, error_out=False)
+        paginated = (
+            Usuario.query
+            .options(selectinload(Usuario.cursos), selectinload(Usuario.disciplinas))
+            .order_by(Usuario.id)
+            .paginate(page=page, per_page=size, error_out=False)
+        )
         return {
             "items": [
                 UserService._serialize_user(u, include_relations=True)

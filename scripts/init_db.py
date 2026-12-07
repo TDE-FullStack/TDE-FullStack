@@ -30,7 +30,7 @@ DEMO_DISCIPLINAS = [
 
 
 def seed_admin():
-    email = os.getenv('ADMIN_EMAIL', 'admin@email.com')
+    email = os.getenv('ADMIN_EMAIL', 'admin@email.com').strip().lower()
     password = os.getenv('ADMIN_PASSWORD', 'admin123')
 
     existing = db.session.execute(
@@ -83,7 +83,7 @@ def seed_disciplinas():
     print(f"[seed] {len(DEMO_DISCIPLINAS)} disciplinas processadas")
 
 def seed_autor_e_template():
-    autor_email = os.getenv('AUTOR_EMAIL', 'autor@email.com')
+    autor_email = os.getenv('AUTOR_EMAIL', 'autor@email.com').strip().lower()
     autor_pass = os.getenv('AUTOR_PASSWORD', 'autor123')
 
     existing = db.session.execute(

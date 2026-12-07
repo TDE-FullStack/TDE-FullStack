@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 from flask import Flask, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from flask_jwt_extended import JWTManager
+from flask_jwt_extended import JWTManager, jwt_required
 from flask_cors import CORS
 
 db = SQLAlchemy()
@@ -72,7 +72,13 @@ def _init_local_database(app):
 
 def create_app(test_config=None):
     app = Flask(__name__)
-    CORS(app)
+
+    raw_origins = os.getenv('CORS_ORIGINS', 'http://localhost:4200,http://127.0.0.1:4200')
+    cors_origins = [origin.strip() for origin in raw_origins.split(',') if origin.strip()]
+    if cors_origins == ['*']:
+        CORS(app)
+    else:
+        CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     if test_config:
         app.config.update(test_config)
@@ -108,6 +114,17 @@ def create_app(test_config=None):
     db.init_app(app)
     jwt.init_app(app)
 
+    from app.models.usuario import Usuario
+
+    @jwt.user_lookup_loader
+    def user_lookup_callback(_jwt_header, jwt_data):
+        identity = jwt_data.get('sub')
+        try:
+            user_id = int(identity)
+        except (TypeError, ValueError):
+            return None
+        return db.session.get(Usuario, user_id)
+
     from app.errors import register_error_handlers
     register_error_handlers(app)
 
@@ -134,10 +151,11 @@ def create_app(test_config=None):
         _init_local_database(app)
 
     @app.route('/')
+    @jwt_required()
     def root():
         return jsonify({
             "status": "online",
-            "message": "API de Gestao de Avaliacoes (TDE1) rodando com sucesso!",
+            "message": "API de Gestao de Avaliacoes rodando com sucesso!",
             "version": "1.0",
         }), 200
 

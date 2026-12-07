@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { environment } from '../../../environments/environment';
 import { PaginatedResponse } from '../../models/api.models';
 
 export interface AvaliacaoQuestaoItem {
@@ -15,6 +16,7 @@ export interface Avaliacao {
   curso_id: number;
   disciplina_id: number;
   autor_id: number;
+  docente?: string;
   semestre: string;
   data_avaliacao: string;
   data_elaboracao: string;
@@ -36,7 +38,7 @@ export interface TemplateAvaliacao {
 })
 export class EvaluationService {
   private http = inject(HttpClient);
-  private readonly baseUrl = 'http://localhost:5001/api';
+  private readonly baseUrl = environment.apiUrl;
 
   getAvaliacoes(page = 1, size = 50, disciplinaId?: number | null): Observable<PaginatedResponse<Avaliacao>> {
     const params = new HttpParams().set('page', page).set('size', size);
@@ -54,16 +56,25 @@ export class EvaluationService {
     return this.http.post<{ message: string; id: number }>(`${this.baseUrl}/evaluations`, data);
   }
 
+  updateAvaliacao(id: number, data: Partial<Avaliacao>): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/evaluations/${id}`, data);
+  }
+
   deleteAvaliacao(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/evaluations/${id}`);
   }
 
-  getTemplates(): Observable<TemplateAvaliacao[]> {
-    return this.http.get<TemplateAvaliacao[]>(`${this.baseUrl}/templates`);
+  getTemplates(page = 1, size = 50): Observable<PaginatedResponse<TemplateAvaliacao>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PaginatedResponse<TemplateAvaliacao>>(`${this.baseUrl}/templates`, { params });
   }
 
   createTemplate(data: Partial<TemplateAvaliacao>): Observable<{ message: string; id: number }> {
     return this.http.post<{ message: string; id: number }>(`${this.baseUrl}/templates`, data);
+  }
+
+  updateTemplate(id: number, data: Partial<TemplateAvaliacao>): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/templates/${id}`, data);
   }
 
   deleteTemplate(id: number): Observable<void> {

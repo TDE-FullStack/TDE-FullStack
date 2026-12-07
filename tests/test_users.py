@@ -176,6 +176,11 @@ def test_create_user_duplicate_email(client, admin_user, regular_user, admin_tok
     assert response.status_code == 400
     assert 'error' in response.get_json()
 
+    data['email'] = '  USER@Example.com  '
+    response = client.post('/api/users', json=data, headers=auth(admin_token))
+    assert response.status_code == 400
+    assert 'error' in response.get_json()
+
 
 def test_create_user_invalid_tipo(client, admin_user, admin_token):
     """Teste: tipo deve aceitar apenas 'admin' ou 'autor'."""
@@ -288,3 +293,18 @@ def test_link_and_unlink_course_and_discipline(client, admin_token, regular_user
 
     res = client.delete(f'/api/users/{regular_user.id}/courses/{c_id}', headers=auth(admin_token))
     assert res.status_code == 204
+
+
+def test_admin_cannot_delete_or_reset_self(client, admin_user, admin_token):
+    """Teste: Admin não pode remover nem resetar a própria senha via rotas administrativas."""
+    res_delete = client.delete(f'/api/users/{admin_user.id}', headers=auth(admin_token))
+    assert res_delete.status_code == 400
+    assert 'error' in res_delete.get_json()
+
+    res_reset = client.post(
+        f'/api/users/{admin_user.id}/reset-password',
+        json={'nova_senha': 'mudar123'},
+        headers=auth(admin_token),
+    )
+    assert res_reset.status_code == 400
+    assert 'error' in res_reset.get_json()
