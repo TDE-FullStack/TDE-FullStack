@@ -13,7 +13,7 @@ import { Curso, Disciplina } from '../../../models/api.models';
         <div>
           <h2 class="text-base font-bold text-slate-900">{{ titulo() }}</h2>
           <p class="text-xs text-slate-500">
-            {{ disciplinas().length }} {{ disciplinas().length === 1 ? 'disciplina listada' : 'disciplinas listadas' }}
+            {{ totalItens() || disciplinas().length }} {{ (totalItens() || disciplinas().length) === 1 ? 'disciplina listada' : 'disciplinas listadas' }}
           </p>
         </div>
 
@@ -81,6 +81,30 @@ import { Curso, Disciplina } from '../../../models/api.models';
           </tbody>
         </table>
       </div>
+
+      @if (totalPages() > 1) {
+        <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs">
+          <span class="text-slate-500">
+            Mostrando {{ disciplinas().length }} de {{ totalItens() || disciplinas().length }} disciplinas (Página {{ page() }} de {{ totalPages() }})
+          </span>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              (click)="pageChange.emit(page() - 1)"
+              [disabled]="page() <= 1"
+              class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+              <- Anterior
+            </button>
+            <button
+              type="button"
+              (click)="pageChange.emit(page() + 1)"
+              [disabled]="page() >= totalPages()"
+              class="px-3.5 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 cursor-pointer">
+              Próxima ->
+            </button>
+          </div>
+        </div>
+      }
     </section>
   `
 })
@@ -91,8 +115,12 @@ export class DisciplineTableComponent {
   mostrarColunaCurso = input<boolean>(true);
   busca = input<string>('');
   isAdmin = input<boolean>(false);
+  page = input<number>(1);
+  totalPages = input<number>(1);
+  totalItens = input<number>(0);
 
   buscaChange = output<string>();
+  pageChange = output<number>();
   editDisciplina = output<Disciplina>();
   deleteDisciplina = output<number>();
 

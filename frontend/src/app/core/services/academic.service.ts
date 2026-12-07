@@ -33,6 +33,11 @@ export class AcademicService {
     return this.http.get<PaginatedResponse<Disciplina>>(`${this.apiUrl}/disciplines`, { params });
   }
 
+  getDisciplinasPorCurso(cursoId: number, page = 1, size = 10): Observable<PaginatedResponse<Disciplina>> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<PaginatedResponse<Disciplina>>(`${this.apiUrl}/courses/${cursoId}/disciplines`, { params });
+  }
+
   createDisciplina(data: Partial<Disciplina>): Observable<Disciplina> {
     return this.http.post<Disciplina>(`${this.apiUrl}/disciplines`, data);
   }

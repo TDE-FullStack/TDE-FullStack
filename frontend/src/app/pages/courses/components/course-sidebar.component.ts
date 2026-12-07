@@ -10,7 +10,7 @@ import { Curso, Disciplina } from '../../../models/api.models';
     <aside class="bg-white border border-slate-200/90 rounded-2xl shadow-2xs overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/80 flex items-center justify-between">
         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Cursos ({{ cursos().length }})
+          Cursos ({{ totalCursos() || cursos().length }})
         </span>
       </div>
 
@@ -73,6 +73,26 @@ import { Curso, Disciplina } from '../../../models/api.models';
           </div>
         }
       </div>
+
+      @if (totalPages() > 1) {
+        <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs">
+          <button
+            type="button"
+            (click)="pageChange.emit(page() - 1)"
+            [disabled]="page() <= 1"
+            class="px-2.5 py-1 rounded-lg border border-slate-200 font-semibold text-slate-600 hover:bg-white disabled:opacity-40 cursor-pointer">
+            <- Anterior
+          </button>
+          <span class="text-slate-500 font-medium">Pág. {{ page() }}/{{ totalPages() }}</span>
+          <button
+            type="button"
+            (click)="pageChange.emit(page() + 1)"
+            [disabled]="page() >= totalPages()"
+            class="px-2.5 py-1 rounded-lg border border-slate-200 font-semibold text-slate-600 hover:bg-white disabled:opacity-40 cursor-pointer">
+            Próxima ->
+          </button>
+        </div>
+      }
     </aside>
   `
 })
@@ -81,8 +101,12 @@ export class CourseSidebarComponent {
   disciplinas = input.required<Disciplina[]>();
   selectedCursoId = input.required<number | null>();
   isAdmin = input<boolean>(false);
+  page = input<number>(1);
+  totalPages = input<number>(1);
+  totalCursos = input<number>(0);
 
   selectCurso = output<number | null>();
+  pageChange = output<number>();
   editCurso = output<Curso>();
   deleteCurso = output<number>();
 

@@ -42,10 +42,14 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
           @if (!loadingCursos()) {
             <app-course-sidebar
               [cursos]="cursos()"
-              [disciplinas]="disciplinas()"
+              [disciplinas]="todasDisciplinas()"
               [selectedCursoId]="selectedCursoId()"
               [isAdmin]="authService.isAdmin()"
-              (selectCurso)="selectedCursoId.set($event)"
+              [page]="cursoPage()"
+              [totalPages]="cursoTotalPages()"
+              [totalCursos]="totalCursos()"
+              (selectCurso)="selecionarCurso($event)"
+              (pageChange)="mudarPaginaCurso($event)"
               (editCurso)="editarCurso($event)"
               (deleteCurso)="excluirCurso($event)"
             />
@@ -64,11 +68,15 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
             <app-discipline-table
               [titulo]="cursoSelecionadoNome()"
               [disciplinas]="disciplinasFiltradas()"
-              [cursos]="cursos()"
+              [cursos]="todosCursos()"
               [mostrarColunaCurso]="selectedCursoId() === null"
               [busca]="buscaDisciplina()"
               [isAdmin]="authService.isAdmin()"
+              [page]="discPage()"
+              [totalPages]="discTotalPages()"
+              [totalItens]="totalDisciplinas()"
               (buscaChange)="buscaDisciplina.set($event)"
+              (pageChange)="mudarPaginaDisciplina($event)"
               (editDisciplina)="editarDisciplina($event)"
               (deleteDisciplina)="excluirDisciplina($event)"
             />
@@ -92,7 +100,7 @@ import { AcademicDrawersComponent } from './components/academic-drawers.componen
     <app-academic-drawers
       [mode]="drawerMode()"
       [editingId]="editingId()"
-      [cursos]="cursos()"
+      [cursos]="todosCursos()"
       [cursoForm]="cursoForm"
       [discForm]="discForm"
       (close)="fecharDrawer()"
@@ -107,11 +115,23 @@ export class CoursesComponent implements OnInit {
   public authService = inject(AuthService);
 
   cursos = signal<Curso[]>([]);
+  todosCursos = signal<Curso[]>([]);
   disciplinas = signal<Disciplina[]>([]);
+  todasDisciplinas = signal<Disciplina[]>([]);
 
   loadingCursos = signal(true);
   loadingDisciplinas = signal(true);
   submitting = signal(false);
+
+  cursoPage = signal(1);
+  cursoPageSize = 10;
+  cursoTotalPages = signal(1);
+  totalCursos = signal(0);
+
+  discPage = signal(1);
+  discPageSize = 10;
+  discTotalPages = signal(1);
+  totalDisciplinas = signal(0);
 
   selectedCursoId = signal<number | null>(null);
   buscaDisciplina = signal<string>('');
@@ -122,20 +142,18 @@ export class CoursesComponent implements OnInit {
   discForm: Partial<Disciplina> = { nome: '', curso_id: 0, carga_horaria: 60, turno: 'Noturno', descricao: '' };
 
   disciplinasFiltradas = computed(() => {
-    const cursoId = this.selectedCursoId();
     const termo = this.buscaDisciplina().toLowerCase().trim();
 
     return this.disciplinas().filter(d => {
-      const matchCurso = cursoId === null || d.curso_id === cursoId;
-      const matchTexto = !termo || d.nome.toLowerCase().includes(termo);
-      return matchCurso && matchTexto;
+      return !termo || d.nome.toLowerCase().includes(termo);
     });
   });
 
   cursoSelecionadoNome = computed(() => {
     const id = this.selectedCursoId();
     if (id === null) return 'Todas as Disciplinas';
-    return this.cursos().find(c => c.id === id)?.nome || 'Disciplinas';
+    const catalogo = this.todosCursos().length ? this.todosCursos() : this.cursos();
+    return catalogo.find(c => c.id === id)?.nome || 'Disciplinas';
   });
 
   ngOnInit(): void {
@@ -143,22 +161,71 @@ export class CoursesComponent implements OnInit {
   }
 
   carregarDados(): void {
-    this.loadingCursos.set(true);
-    this.loadingDisciplinas.set(true);
+    this.carregarCursos();
+    this.carregarDisciplinas();
+    this.carregarCatalogosCompletos();
+  }
 
-    this.academicService.getCursos()
+  carregarCatalogosCompletos(): void {
+    this.academicService.getCursos(1, 100).subscribe({
+      next: res => this.todosCursos.set(res.items)
+    });
+    this.academicService.getDisciplinas(1, 100).subscribe({
+      next: res => this.todasDisciplinas.set(res.items)
+    });
+  }
+
+  carregarCursos(): void {
+    this.loadingCursos.set(true);
+    this.academicService.getCursos(this.cursoPage(), this.cursoPageSize)
       .pipe(finalize(() => this.loadingCursos.set(false)))
       .subscribe({
-        next: res => this.cursos.set(res.items),
+        next: res => {
+          this.cursos.set(res.items);
+          this.totalCursos.set(res.total);
+          this.cursoTotalPages.set(res.pages || 1);
+          this.cursoPage.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar cursos', err.error?.error || 'Não foi possível buscar os cursos.')
       });
+  }
 
-    this.academicService.getDisciplinas()
+  carregarDisciplinas(): void {
+    this.loadingDisciplinas.set(true);
+    const cursoId = this.selectedCursoId();
+    const req$ = cursoId === null
+      ? this.academicService.getDisciplinas(this.discPage(), this.discPageSize)
+      : this.academicService.getDisciplinasPorCurso(cursoId, this.discPage(), this.discPageSize);
+
+    req$
       .pipe(finalize(() => this.loadingDisciplinas.set(false)))
       .subscribe({
-        next: res => this.disciplinas.set(res.items),
+        next: res => {
+          this.disciplinas.set(res.items);
+          this.totalDisciplinas.set(res.total);
+          this.discTotalPages.set(res.pages || 1);
+          this.discPage.set(res.page || 1);
+        },
         error: err => this.ui.error('Erro ao carregar disciplinas', err.error?.error || 'Não foi possível buscar as disciplinas.')
       });
+  }
+
+  selecionarCurso(cursoId: number | null): void {
+    this.selectedCursoId.set(cursoId);
+    this.discPage.set(1);
+    this.carregarDisciplinas();
+  }
+
+  mudarPaginaCurso(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.cursoTotalPages()) return;
+    this.cursoPage.set(novaPagina);
+    this.carregarCursos();
+  }
+
+  mudarPaginaDisciplina(novaPagina: number): void {
+    if (novaPagina < 1 || novaPagina > this.discTotalPages()) return;
+    this.discPage.set(novaPagina);
+    this.carregarDisciplinas();
   }
 
   fecharDrawer(): void {
@@ -226,9 +293,10 @@ export class CoursesComponent implements OnInit {
 
   abrirDrawerDisciplina(): void {
     this.editingId.set(null);
+    const catalogoCursos = this.todosCursos().length ? this.todosCursos() : this.cursos();
     this.discForm = {
       nome: '',
-      curso_id: this.selectedCursoId() || this.cursos()[0]?.id || 0,
+      curso_id: this.selectedCursoId() || catalogoCursos[0]?.id || 0,
       carga_horaria: 60,
       turno: 'Noturno',
       descricao: ''
