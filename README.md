@@ -67,7 +67,7 @@ cp .env.example .env
 Conteúdo esperado do `.env`:
 
 ```env
-DB_URL="sqlite:///instance/tde1.sqlite"
+DB_URL="sqlite:///instance/tde.sqlite"
 JWT_SECRET="troque-por-um-segredo-aleatorio-de-32-caracteres-ou-mais"
 CORS_ORIGINS="http://localhost:4200,http://127.0.0.1:4200"
 AUTO_INIT_DB="true"
@@ -88,7 +88,7 @@ Esse comando é idempotente (**não apaga dados existentes**) e prepara:
 - o usuário **Administrador** padrão (`admin@email.com` / `admin123`) e um docente de exemplo (`autor@email.com` / `autor123`);
 - cursos, disciplinas e template oficial de demonstração.
 
-> Para recriar o banco do zero a qualquer momento, apague `instance/tde1.sqlite` e rode `python scripts/init_db.py` novamente.
+> Para recriar o banco do zero a qualquer momento, apague `instance/tde.sqlite` e rode `python scripts/init_db.py` novamente.
 
 #### Iniciar o servidor da API
 
@@ -246,4 +246,4 @@ npx ng test --no-watch
 | Frontend não carrega dados ou exibe erro de rede | Backend Flask não está rodando na porta `5001` | Inicie `python run.py` na raiz antes de acessar o frontend |
 | `401 Unauthorized` | Token expirado ou ausente | Faça login novamente pela tela `/login` |
 | Login falha com `admin@email.com` | Banco ainda não foi populado | Rode `python scripts/init_db.py` na raiz |
-| Quero resetar todos os dados | Dados de teste antigos | Apague `instance/tde1.sqlite` e rode `python scripts/init_db.py` |
+| Quero resetar todos os dados | Dados de teste antigos | Apague `instance/tde.sqlite` e rode `python scripts/init_db.py` |
