@@ -57,6 +57,53 @@ CREATE TABLE IF NOT EXISTS usuario_disciplina (
     PRIMARY KEY (usuario_id, disciplina_id)
 );
 
+CREATE TABLE IF NOT EXISTS questoes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    tipo           VARCHAR(20) NOT NULL CHECK (tipo IN ('aberta', 'multipla_escolha')),
+    dificuldade    VARCHAR(20) NOT NULL CHECK (dificuldade IN ('facil', 'media', 'dificil')),
+    descricao      TEXT NOT NULL,
+    disciplina_id  INTEGER NOT NULL REFERENCES disciplinas(id),
+    autor_id       INTEGER NOT NULL REFERENCES usuarios(id)
+);
+
+CREATE TABLE IF NOT EXISTS opcoes_questao (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    questao_id  INTEGER NOT NULL REFERENCES questoes(id) ON DELETE CASCADE,
+    texto       TEXT NOT NULL,
+    correta     BOOLEAN NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS templates_avaliacao (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome          VARCHAR(255) NOT NULL,
+    nome_arquivo  VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS avaliacoes (
+    id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+    curso_id              INTEGER NOT NULL REFERENCES cursos(id),
+    disciplina_id         INTEGER NOT NULL REFERENCES disciplinas(id),
+    autor_id              INTEGER NOT NULL REFERENCES usuarios(id),
+    semestre              VARCHAR(20) NOT NULL,
+    data_avaliacao        DATE NOT NULL,
+    data_elaboracao       DATE NOT NULL,
+    tipo                  VARCHAR(50) NOT NULL CHECK (tipo IN (
+        'AV1', 'AV1-SEGUNDA-CHAMADA', 'AV1-ADAPTADA', 'AV1-ADAPTADA-SEGUNDA-CHAMADA',
+        'AV2', 'AV2-SEGUNDA-CHAMADA', 'AV2-ADAPTADA', 'AV2-ADAPTADA-SEGUNDA-CHAMADA',
+        'FINAL', 'FINAL-SEGUNDA-CHAMADA', 'FINAL-ADAPTADA', 'FINAL-ADAPTADA-SEGUNDA-CHAMADA'
+    )),
+    valor                 FLOAT NOT NULL,
+    qtd_multipla_escolha  INTEGER NOT NULL,
+    qtd_abertas           INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS avaliacao_questoes (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    avaliacao_id   INTEGER NOT NULL REFERENCES avaliacoes(id) ON DELETE CASCADE,
+    questao_id     INTEGER NOT NULL REFERENCES questoes(id),
+    valor_questao  FLOAT NOT NULL
+);
+
 -- Dados de exemplo (idempotentes)
 
 -- 2 autores de demonstração (senhas hasheadas com Werkzeug/scrypt).
@@ -91,3 +138,6 @@ INSERT OR IGNORE INTO usuario_disciplina (usuario_id, disciplina_id) VALUES
 (3, 3),
 (3, 4),
 (3, 5);
+
+INSERT OR IGNORE INTO templates_avaliacao (id, nome, nome_arquivo) VALUES
+(1, 'Template Oficial Institucional', 'template_oficial');

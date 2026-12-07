@@ -2,7 +2,7 @@ import os
 from datetime import timedelta
 from flask import Flask, jsonify
 from flask_sqlalchemy import SQLAlchemy
-from flask_jwt_extended import JWTManager
+from flask_jwt_extended import JWTManager, jwt_required
 from flask_cors import CORS
 
 db = SQLAlchemy()
@@ -151,10 +151,11 @@ def create_app(test_config=None):
         _init_local_database(app)
 
     @app.route('/')
+    @jwt_required()
     def root():
         return jsonify({
             "status": "online",
-            "message": "API de Gestao de Avaliacoes (TDE1) rodando com sucesso!",
+            "message": "API de Gestao de Avaliacoes rodando com sucesso!",
             "version": "1.0",
         }), 200
 

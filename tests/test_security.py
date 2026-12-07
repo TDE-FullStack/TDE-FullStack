@@ -19,3 +19,12 @@ def test_cors_allows_configured_origin_and_blocks_unknown(client):
 
     blocked = client.get('/api/courses', headers={'Origin': 'https://evil.example.com'})
     assert blocked.headers.get('Access-Control-Allow-Origin') is None
+
+
+def test_root_endpoint_requires_jwt(client, user_token):
+    unauth = client.get('/')
+    assert unauth.status_code == 401
+
+    auth_res = client.get('/', headers=auth(user_token))
+    assert auth_res.status_code == 200
+    assert auth_res.get_json()['status'] == 'online'

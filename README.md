@@ -147,9 +147,10 @@ Legenda: 🔓 público · 🔐 requer JWT · 👑 apenas Admin
 
 | Domínio | Método | Rota | Acesso | Descrição |
 |---|---|---|---|---|
-| **Sistema** | `GET` | `/` | 🔓 | Health check (`{"status": "online"}`) |
+| **Sistema** | `GET` | `/` | 🔐 | Health check (`{"status": "online"}`) |
 | **Auth** | `POST` | `/api/login` | 🔓 | Autentica e retorna o token JWT |
 | **Cursos** | `GET` | `/api/courses` | 🔐 | Lista cursos (paginado: `?page=&size=`) |
+| **Cursos** | `GET` | `/api/courses/<id>/disciplines` | 🔐 | Lista disciplinas de um curso (paginado) |
 | **Cursos** | `POST / PUT / DELETE` | `/api/courses` (`/<id>`) | 👑 | Cria, atualiza ou remove curso |
 | **Disciplinas** | `GET` | `/api/disciplines` | 🔐 | Lista disciplinas (paginado) |
 | **Disciplinas** | `POST / PUT / DELETE` | `/api/disciplines` (`/<id>`) | 👑 | Cria, atualiza ou remove disciplina |
@@ -157,9 +158,10 @@ Legenda: 🔓 público · 🔐 requer JWT · 👑 apenas Admin
 | **Questões** | `GET` | `/api/disciplines/<id>/questions` | 🔐 | Lista questões de uma disciplina (paginado e filtrável) |
 | **Questões** | `POST / PUT / DELETE` | `/api/questions` (`/<id>`) | 🔐 | Cria, edita ou remove questão (autor/admin) |
 | **Avaliações** | `GET` | `/api/evaluations` | 🔐 | Lista avaliações (paginado) |
-| **Avaliações** | `POST / DELETE` | `/api/evaluations` (`/<id>`) | 🔐 | Cria ou remove avaliação (autor/admin) |
+| **Avaliações** | `GET` | `/api/disciplines/<id>/evaluations` | 🔐 | Lista avaliações de uma disciplina (paginado) |
+| **Avaliações** | `POST / PUT / DELETE` | `/api/evaluations` (`/<id>`) | 🔐 | Cria, edita ou remove avaliação (autor/admin) |
 | **Exportação** | `POST` | `/api/evaluations/<id>/generate-pdf` | 🔐 | Gera o arquivo PDF da avaliação |
-| **Templates** | `GET / POST / DELETE` | `/api/templates` (`/<id>`) | 🔐 / 👑 | Lista ou gerencia templates de PDF |
+| **Templates** | `GET / POST / PUT / DELETE` | `/api/templates` (`/<id>`) | 🔐 / 👑 | Lista (`GET`) ou gerencia (`POST/PUT/DELETE`) templates de PDF |
 | **Usuários** | `GET / POST / DELETE` | `/api/users` (`/<id>`) | 👑 | Lista, cria ou remove usuários |
 | **Usuários** | `PUT` | `/api/users/<id>` | 🔐 | Atualiza `nome`/`email` do próprio usuário |
 | **Usuários** | `PUT` | `/api/users/<id>/change-password` | 🔐 | Altera a própria senha |
