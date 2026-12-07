@@ -61,13 +61,28 @@ import { Disciplina, Questao } from '../../../models/api.models';
             
             @if (form().tipo === 'multipla_escolha') {
               <div class="space-y-3 pt-2 border-t border-slate-100">
-                <div class="flex items-center justify-between">
+                <div class="flex flex-wrap items-center justify-between gap-3">
                   <label class="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                     Alternativas (Marque a correta) *
                   </label>
-                  <button type="button" (click)="adicionarOpcao()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
-                    + Adicionar alternativa
-                  </button>
+
+                  <div class="flex items-center gap-3">
+                    <label class="flex items-center gap-2 text-xs text-slate-600">
+                      <span class="font-semibold">Quantidade de opções:</span>
+                      <input
+                        type="number"
+                        min="2"
+                        max="10"
+                        [ngModel]="form().opcoes?.length || 2"
+                        (ngModelChange)="definirQuantidadeOpcoes($event)"
+                        name="qtdOpcoes"
+                        class="w-16 px-2 py-1 border border-slate-200 rounded-lg text-xs text-center font-semibold bg-white focus:outline-none focus:border-blue-600"
+                      />
+                    </label>
+                    <button type="button" (click)="adicionarOpcao()" class="text-xs font-semibold text-blue-600 hover:text-blue-800 cursor-pointer">
+                      + Adicionar alternativa
+                    </button>
+                  </div>
                 </div>
 
                 <div class="space-y-2.5">
@@ -136,7 +151,25 @@ export class QuestionModalComponent {
   adicionarOpcao(): void {
     const current = this.form();
     if (!current.opcoes) current.opcoes = [];
+    if (current.opcoes.length >= 10) return;
     current.opcoes.push({ texto: '', correta: false });
+  }
+
+  definirQuantidadeOpcoes(qtd: number): void {
+    const alvo = Math.max(2, Math.min(10, Math.floor(Number(qtd) || 2)));
+    const current = this.form();
+    if (!current.opcoes) {
+      current.opcoes = [];
+    }
+    while (current.opcoes.length < alvo) {
+      current.opcoes.push({ texto: '', correta: current.opcoes.length === 0 });
+    }
+    while (current.opcoes.length > alvo) {
+      current.opcoes.pop();
+    }
+    if (current.opcoes.length > 0 && !current.opcoes.some(op => op.correta)) {
+      current.opcoes[0].correta = true;
+    }
   }
 
   removerOpcao(index: number): void {

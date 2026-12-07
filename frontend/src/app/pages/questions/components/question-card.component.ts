@@ -23,6 +23,12 @@ import { Questao } from '../../../models/api.models';
             {{ questao().tipo === 'multipla_escolha' ? 'Múltipla Escolha' : 'Discursiva / Aberta' }}
           </span>
 
+          @if (questao().tipo === 'multipla_escolha') {
+            <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">
+              {{ questao().opcoes?.length || 0 }} opções
+            </span>
+          }
+
           <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full capitalize"
             [ngClass]="{
               'bg-emerald-50 text-emerald-700': questao().dificuldade === 'facil',

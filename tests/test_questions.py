@@ -38,7 +38,11 @@ def test_create_question_success(client, user_token, setup_question_context):
     }
     response = client.post('/api/questions', json=payload, headers=auth(user_token))
     assert response.status_code == 201
-    assert "id" in response.get_json()
+    q_id = response.get_json()["id"]
+
+    res_get = client.get(f'/api/questions/{q_id}', headers=auth(user_token))
+    assert res_get.status_code == 200
+    assert res_get.get_json()["qtd_opcoes"] == 4
 
 def test_create_question_without_discipline_association(client, app, setup_question_context):
     with app.app_context():
@@ -168,3 +172,47 @@ def test_list_questions_with_server_filters_and_pagination(
     )
     assert res_admin.status_code == 200
     assert res_admin.get_json()['total'] == 1
+
+
+def test_question_qtd_opcoes_and_update_open_to_mc_validation(client, user_token, setup_question_context):
+    disc_id = setup_question_context
+
+    # Rejeita qtd_opcoes divergente da quantidade real de opções
+    res_bad_qtd = client.post(
+        '/api/questions',
+        json={
+            "tipo": "multipla_escolha",
+            "dificuldade": "facil",
+            "descricao": "Questão com qtd_opcoes inválida",
+            "disciplina_id": disc_id,
+            "qtd_opcoes": 5,
+            "opcoes": [
+                {"texto": "A", "correta": True},
+                {"texto": "B", "correta": False},
+            ],
+        },
+        headers=auth(user_token),
+    )
+    assert res_bad_qtd.status_code == 400
+
+    # Cria questão aberta
+    res_aberta = client.post(
+        '/api/questions',
+        json={
+            "tipo": "aberta",
+            "dificuldade": "media",
+            "descricao": "Questão aberta inicial",
+            "disciplina_id": disc_id,
+        },
+        headers=auth(user_token),
+    )
+    assert res_aberta.status_code == 201
+    q_id = res_aberta.get_json()["id"]
+
+    # Tentar converter para múltipla escolha sem enviar opções deve retornar 400
+    res_put_invalid = client.put(
+        f'/api/questions/{q_id}',
+        json={"tipo": "multipla_escolha"},
+        headers=auth(user_token),
+    )
+    assert res_put_invalid.status_code == 400
