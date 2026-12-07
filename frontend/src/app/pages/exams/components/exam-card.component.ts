@@ -27,8 +27,10 @@ import { Avaliacao, TemplateAvaliacao } from '../../../core/services/evaluation.
             {{ disciplinaNome() }} <span class="text-xs font-normal text-slate-400">• {{ cursoNome() }}</span>
           </h3>
 
-          <div class="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+            <span>Docente: <strong class="text-slate-700">{{ avaliacao().docente || ('Autor #' + avaliacao().autor_id) }}</strong></span>
             <span>Aplicação: <strong class="text-slate-700">{{ formatarData(avaliacao().data_avaliacao) }}</strong></span>
+            <span>Elaboração: <strong class="text-slate-700">{{ formatarData(avaliacao().data_elaboracao) }}</strong></span>
             <span>{{ avaliacao().qtd_multipla_escolha }} objetiva(s) • {{ avaliacao().qtd_abertas }} discursiva(s)</span>
           </div>
         </div>

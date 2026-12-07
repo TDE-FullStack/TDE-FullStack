@@ -16,6 +16,7 @@ export interface Avaliacao {
   curso_id: number;
   disciplina_id: number;
   autor_id: number;
+  docente?: string;
   semestre: string;
   data_avaliacao: string;
   data_elaboracao: string;

@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AsyncPipe, NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { finalize, switchMap } from 'rxjs';
@@ -110,6 +111,7 @@ export class ProfileComponent implements OnInit {
   public authService = inject(AuthService);
   private userService = inject(UserService);
   private ui = inject(UiFeedbackService);
+  private destroyRef = inject(DestroyRef);
 
   nome = '';
   email = '';
@@ -122,11 +124,14 @@ export class ProfileComponent implements OnInit {
   savingPassword = signal(false);
 
   ngOnInit(): void {
-    const user = this.authService.getCurrentUser();
-    if (user) {
-      this.nome = user.nome;
-      this.email = user.email;
-    }
+    this.authService.currentUser$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(user => {
+        if (user && !this.nome && !this.email) {
+          this.nome = user.nome;
+          this.email = user.email;
+        }
+      });
   }
 
   salvarDados(): void {

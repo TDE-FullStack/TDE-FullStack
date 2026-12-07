@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, selectinload
 from app import db
 from app.models.avaliacao import Avaliacao, AvaliacaoQuestao
 from app.models.curso import Curso
@@ -21,6 +21,7 @@ class EvaluationService:
             "curso_id": av.curso_id,
             "disciplina_id": av.disciplina_id,
             "autor_id": av.autor_id,
+            "docente": av.autor.nome if av.autor else None,
             "semestre": av.semestre,
             "data_avaliacao": av.data_avaliacao.strftime('%Y-%m-%d'),
             "data_elaboracao": av.data_elaboracao.strftime('%Y-%m-%d'),
@@ -149,6 +150,7 @@ class EvaluationService:
             Avaliacao,
             avaliacao_id,
             options=[
+                joinedload(Avaliacao.autor),
                 selectinload(Avaliacao.questoes).selectinload(AvaliacaoQuestao.questao)
             ],
         )
@@ -247,6 +249,7 @@ class EvaluationService:
     def get_all(current_user_id, page, size, disciplina_id=None):
         user = db.session.get(Usuario, int(current_user_id))
         query = Avaliacao.query.options(
+            joinedload(Avaliacao.autor),
             selectinload(Avaliacao.questoes).selectinload(AvaliacaoQuestao.questao)
         )
 

@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable, tap, switchMap, throwError } from 'rxjs';
 import { Router } from '@angular/router';
@@ -22,6 +22,7 @@ export class AuthService {
 
   private currentUserSubject = new BehaviorSubject<Usuario | null>(this.getStoredUser());
   public currentUser$ = this.currentUserSubject.asObservable();
+  public currentUser = signal<Usuario | null>(this.getStoredUser());
 
   constructor() {
     this.loadStoredUser();
@@ -44,6 +45,7 @@ export class AuthService {
       tap(user => {
         localStorage.setItem(this.USER_KEY, JSON.stringify(user));
         this.currentUserSubject.next(user);
+        this.currentUser.set(user);
       })
     );
   }
@@ -52,6 +54,7 @@ export class AuthService {
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
     this.currentUserSubject.next(null);
+    this.currentUser.set(null);
   }
 
   logout(): void {

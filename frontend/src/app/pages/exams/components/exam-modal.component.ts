@@ -77,25 +77,61 @@ export interface QuestaoSelecionada {
               </div>
             </div>
             
-            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
-              <div class="flex items-center gap-6 text-xs">
-                <div>
-                  <span class="text-slate-400 block">Valor Total</span>
-                  <strong class="text-base font-bold text-blue-600">{{ getValorTotal() | number:'1.1-2' }} pts</strong>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Valor da Avaliação *</label>
+                <input type="number" step="0.5" min="0.5" [(ngModel)]="valorAvaliacao" name="valorAvaliacao" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Qtd. Múltipla Escolha *</label>
+                <input type="number" min="0" step="1" [(ngModel)]="qtdMultiplaEscolha" name="qtdMultiplaEscolha" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
+              </div>
+
+              <div>
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1.5">Qtd. Abertas *</label>
+                <input type="number" min="0" step="1" [(ngModel)]="qtdAbertas" name="qtdAbertas" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600" />
+              </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex items-center gap-6 text-xs">
+                  <div>
+                    <span class="text-slate-400 block">Valor (Soma / Meta)</span>
+                    <strong class="text-base font-bold" [ngClass]="valorConfere() ? 'text-emerald-600' : 'text-rose-600'">
+                      {{ getValorTotal() | number:'1.1-2' }} / {{ valorAvaliacao | number:'1.1-2' }} pts
+                    </strong>
+                  </div>
+                  <div>
+                    <span class="text-slate-400 block">Objetivas</span>
+                    <strong class="text-sm font-bold" [ngClass]="qtdObjetivasConfere() ? 'text-emerald-700' : 'text-rose-600'">
+                      {{ getQtdObjetivas() }} / {{ qtdMultiplaEscolha }}
+                    </strong>
+                  </div>
+                  <div>
+                    <span class="text-slate-400 block">Discursivas</span>
+                    <strong class="text-sm font-bold" [ngClass]="qtdAbertasConfere() ? 'text-emerald-700' : 'text-rose-600'">
+                      {{ getQtdAbertas() }} / {{ qtdAbertas }}
+                    </strong>
+                  </div>
                 </div>
-                <div>
-                  <span class="text-slate-400 block">Objetivas</span>
-                  <strong class="text-sm font-bold text-slate-800">{{ getQtdObjetivas() }}</strong>
-                </div>
-                <div>
-                  <span class="text-slate-400 block">Discursivas</span>
-                  <strong class="text-sm font-bold text-slate-800">{{ getQtdAbertas() }}</strong>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button type="button" (click)="sincronizarQuantidades()" [disabled]="selecionadas().size === 0" class="text-xs font-semibold text-slate-600 hover:text-slate-900 disabled:opacity-40 cursor-pointer">
+                    Sincronizar qtds com seleção
+                  </button>
+                  <button type="button" (click)="distribuirNotasIguais()" [disabled]="selecionadas().size === 0" class="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:opacity-40 cursor-pointer">
+                    Distribuir {{ valorAvaliacao || 10 }} pts igualmente
+                  </button>
                 </div>
               </div>
 
-              <button type="button" (click)="distribuirNotasIguais()" [disabled]="selecionadas().size === 0" class="text-xs font-semibold text-blue-600 hover:text-blue-800 disabled:opacity-40 cursor-pointer">
-                Distribuir 10 pts igualmente
-              </button>
+              @if (selecionadas().size > 0 && !isConfiguracaoValida()) {
+                <p class="text-[11px] font-medium text-rose-600 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+                  {{ getMensagemValidacao() }}
+                </p>
+              }
             </div>
             
             <div class="space-y-2.5">
@@ -146,7 +182,7 @@ export interface QuestaoSelecionada {
             <button type="button" (click)="close.emit()" class="text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-2 rounded-xl hover:bg-slate-100 transition cursor-pointer">
               Cancelar
             </button>
-            <button type="submit" form="formAvaliacao" [disabled]="selecionadas().size === 0 || !disciplinaId" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer">
+            <button type="submit" form="formAvaliacao" [disabled]="!isConfiguracaoValida() || !cursoId || !disciplinaId" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white shadow-sm shadow-blue-600/20 transition cursor-pointer">
                {{ avaliacao() ? 'Salvar Alterações' : 'Gerar Avaliação' }}
             </button>
           </div>
@@ -173,6 +209,9 @@ export class ExamModalComponent {
   tipo = 'AV1';
   semestre = '2026.2';
   dataAvaliacao = new Date().toISOString().split('T')[0];
+  valorAvaliacao = 10;
+  qtdMultiplaEscolha = 1;
+  qtdAbertas = 1;
 
   questoesDisponiveis = signal<Questao[]>([]);
   selecionadas = signal(new Map<number, QuestaoSelecionada>());
@@ -186,6 +225,9 @@ export class ExamModalComponent {
     this.tipo = av?.tipo || 'AV1';
     this.semestre = av?.semestre || '2026.2';
     this.dataAvaliacao = av?.data_avaliacao || new Date().toISOString().split('T')[0];
+    this.valorAvaliacao = av?.valor ?? 10;
+    this.qtdMultiplaEscolha = av?.qtd_multipla_escolha ?? 1;
+    this.qtdAbertas = av?.qtd_abertas ?? 1;
     this.onDisciplinaChange();
   }
 
@@ -256,20 +298,62 @@ export class ExamModalComponent {
     const qtd = mapa.size;
     if (qtd === 0) return;
 
-    const base = Math.floor((10 / qtd) * 100) / 100;
+    const totalAlvo = Number(this.valorAvaliacao) > 0 ? Number(this.valorAvaliacao) : 10;
+    const base = Math.floor((totalAlvo / qtd) * 100) / 100;
     let acumulado = 0;
     const keys = Array.from(mapa.keys());
 
     keys.forEach((id, idx) => {
       const item = mapa.get(id)!;
       if (idx === keys.length - 1) {
-        mapa.set(id, { ...item, valor: Number((10 - acumulado).toFixed(2)) });
+        mapa.set(id, { ...item, valor: Number((totalAlvo - acumulado).toFixed(2)) });
       } else {
         mapa.set(id, { ...item, valor: base });
         acumulado += base;
       }
     });
     this.selecionadas.set(mapa);
+  }
+
+  sincronizarQuantidades(): void {
+    this.qtdMultiplaEscolha = this.getQtdObjetivas();
+    this.qtdAbertas = this.getQtdAbertas();
+  }
+
+  valorConfere(): boolean {
+    return Number(this.valorAvaliacao) > 0 && Math.abs(this.getValorTotal() - Number(this.valorAvaliacao)) <= 0.01;
+  }
+
+  qtdObjetivasConfere(): boolean {
+    return this.getQtdObjetivas() === Number(this.qtdMultiplaEscolha);
+  }
+
+  qtdAbertasConfere(): boolean {
+    return this.getQtdAbertas() === Number(this.qtdAbertas);
+  }
+
+  isConfiguracaoValida(): boolean {
+    const totalQtds = Number(this.qtdMultiplaEscolha) + Number(this.qtdAbertas);
+    return (
+      this.selecionadas().size > 0 &&
+      totalQtds > 0 &&
+      this.qtdObjetivasConfere() &&
+      this.qtdAbertasConfere() &&
+      this.valorConfere()
+    );
+  }
+
+  getMensagemValidacao(): string {
+    if (Number(this.qtdMultiplaEscolha) + Number(this.qtdAbertas) <= 0) {
+      return 'Informe pelo menos 1 questão (objetiva ou discursiva) para a avaliação.';
+    }
+    if (!this.qtdObjetivasConfere() || !this.qtdAbertasConfere()) {
+      return 'A quantidade de questões selecionadas deve coincidir com os valores informados acima (ou clique em "Sincronizar qtds com seleção").';
+    }
+    if (!this.valorConfere()) {
+      return 'A soma das notas das questões selecionadas deve ser igual ao Valor da Avaliação informado.';
+    }
+    return '';
   }
 
   getValorTotal(): number {
@@ -295,7 +379,7 @@ export class ExamModalComponent {
   }
 
   submeter(): void {
-    if (!this.cursoId || !this.disciplinaId || this.selecionadas().size === 0) return;
+    if (!this.cursoId || !this.disciplinaId || !this.isConfiguracaoValida()) return;
 
     const questoesPayload = Array.from(this.selecionadas().values()).map(item => ({
       questao_id: item.questao.id,
@@ -308,9 +392,9 @@ export class ExamModalComponent {
       semestre: this.semestre,
       data_avaliacao: this.dataAvaliacao,
       tipo: this.tipo,
-      valor: this.getValorTotal(),
-      qtd_multipla_escolha: this.getQtdObjetivas(),
-      qtd_abertas: this.getQtdAbertas(),
+      valor: Number(this.valorAvaliacao),
+      qtd_multipla_escolha: Number(this.qtdMultiplaEscolha),
+      qtd_abertas: Number(this.qtdAbertas),
       questoes: questoesPayload
     });
   }

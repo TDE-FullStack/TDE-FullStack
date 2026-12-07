@@ -187,14 +187,15 @@ export class ExamsComponent implements OnInit {
   }
 
   cursosPermitidos = computed(() => {
-    const user = this.authService.getCurrentUser();
+    const user = this.authService.currentUser();
     if (!user || user.tipo === 'admin') return this.cursos();
-    const ids = new Set((user.cursos || []).map(c => c.id));
-    return this.cursos().filter(c => ids.has(c.id));
+    const idsCursosDiretos = new Set((user.cursos || []).map(c => c.id));
+    const idsCursosDasDisciplinas = new Set(this.disciplinasPermitidas().map(d => d.curso_id));
+    return this.cursos().filter(c => idsCursosDiretos.has(c.id) || idsCursosDasDisciplinas.has(c.id));
   });
 
   disciplinasPermitidas = computed(() => {
-    const user = this.authService.getCurrentUser();
+    const user = this.authService.currentUser();
     if (!user || user.tipo === 'admin') return this.disciplinas();
     const ids = new Set((user.disciplinas || []).map(d => d.id));
     return this.disciplinas().filter(d => ids.has(d.id));
